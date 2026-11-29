@@ -2,1142 +2,1123 @@
 
 declare(strict_types=1);
 
-// TODO KeepAlive defekt
-require_once __DIR__ . '/../libs/NetworkTraits.php';
-require_once __DIR__ . '/../libs/WebsocketClass.php';  // diverse Klassen
+require_once dirname(__DIR__) . '/libs/WebSocket.php';
+require_once dirname(__DIR__) . '/libs/WebSocketServerConstants.php';
+
+eval('declare(strict_types=1);namespace WebsocketServer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/BufferHelper.php') . '}');
+eval('declare(strict_types=1);namespace WebsocketServer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
+eval('declare(strict_types=1);namespace WebsocketServer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/ParentIOHelper.php') . '}');
+eval('declare(strict_types=1);namespace WebsocketServer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/SemaphoreHelper.php') . '}');
+
+use NetworkToolkit\WebSocket\Client;
+use NetworkToolkit\WebSocket\ClientList;
+use NetworkToolkit\WebSocket\CloseCode;
+use NetworkToolkit\WebSocket\Frame;
+use NetworkToolkit\WebSocket\Handshake;
+use NetworkToolkit\WebSocket\HandshakeRequest;
+use NetworkToolkit\WebSocket\HttpStatus;
+use NetworkToolkit\WebSocket\OpCode;
+use NetworkToolkit\WebSocket\ProtocolException;
+use NetworkToolkit\WebSocket\SocketType;
+use NetworkToolkit\WebSocket\State;
+use NetworkToolkit\WebSocketServer\Action;
+use NetworkToolkit\WebSocketServer\DataID;
+use NetworkToolkit\WebSocketServer\Limits;
+use NetworkToolkit\WebSocketServer\Locks;
+use NetworkToolkit\WebSocketServer\Property;
+use NetworkToolkit\WebSocketServer\Status;
+use NetworkToolkit\WebSocketServer\Timer;
 
 /**
- * WebsocketServer Klasse implementiert das Websocket-Protokoll für einen ServerSocket.
- * Erweitert IPSModule.
+ * WebsocketServer implementiert das WebSocket-Protokoll (RFC 6455) als Splitter über einem Server Socket.
+ * TLS (wss://) stellt der Server Socket bereit.
  *
- * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2018 Michael Tröger
+ * @author        Michael Tröger <nall4chan@gmail.com>
+ * @copyright     2026 Michael Tröger
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
  *
- * @version       1.4
+ * @version       5.0
  *
- * @example <b>Ohne</b>
- *
- * @property WebSocket_ClientList $Multi_Clients
- * @property bool $UseTLS
- * @property bool $UsePlain
- * @property string {$ClientIP.$ClientPort}
- * @property string {"Buffer".$ClientIP.$ClientPort} Buffer für Nutzdaten
- * @property string {"BufferTLS".$ClientIP.$ClientPort} Buffer für TLS-Nutzdaten
- * @property \PTLS\TLS {"Multi_TLS_".$ClientIP.$ClientPort} TLS-Object
- * @property array {"BufferListe_Multi_TLS_".$ClientIP.$ClientPort}
- * @property string $CertData
- * @property string $KeyData
- * @property string $KeyPassword
- * @property int $ParentID
- * @property int $PingInterval
- * @property bool $NoNewClients
+ * @property ClientList $Multi_Clients Zustand aller Verbindungen
+ * @property int $ParentID ID des Server Socket
+ * @property string[] $ChildInterfaces DataIDs, über die an die Childs gesendet wird
+ * @method int RegisterParent()
+ * @method bool HasActiveParent()
  */
-class WebsocketServer extends IPSModule
+class WebsocketServer extends IPSModuleStrict
 {
-    use DebugHelper;
+    use \WebsocketServer\BufferHelper;
+    use \WebsocketServer\DebugHelper;
+    use \WebsocketServer\Semaphore;
+    use \WebsocketServer\InstanceStatus {
+        \WebsocketServer\InstanceStatus::MessageSink as IOMessageSink;
+        \WebsocketServer\InstanceStatus::RequestAction as IORequestAction;
+    }
 
-    use InstanceStatus;
+    /** True, solange dieser Aufruf die Semaphore der Client-Liste hält */
+    private bool $ClientsLocked = false;
 
-    use BufferHelper;
-
-    use Semaphore;
     /**
-     * Interne Funktion des SDK.
+     * Create
+     *
+     * @return void
      */
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
-        $this->RequireParent('{8062CF2B-600E-41D6-AD4B-1BA66C32D6ED}');
-        $this->Multi_Clients = new WebSocket_ClientList();
-        $this->NoNewClients = true;
-        $this->RegisterPropertyBoolean('Open', false);
-        $this->RegisterPropertyInteger('Port', 8080);
-        $this->RegisterPropertyInteger('Interval', 0);
-        $this->RegisterPropertyString('URI', '/');
-        $this->RegisterPropertyBoolean('BasisAuth', false);
-        $this->RegisterPropertyString('Username', '');
-        $this->RegisterPropertyString('Password', '');
-        $this->RegisterPropertyBoolean('TLS', false);
-        $this->RegisterPropertyBoolean('Plain', true);
-        $this->RegisterPropertyString('CertFile', '');
-        $this->RegisterPropertyString('KeyFile', '');
-        $this->RegisterPropertyString('KeyPassword', '');
-        $this->RegisterTimer('KeepAlivePing', 0, 'WSS_KeepAlive($_IPS[\'TARGET\']);');
+        $this->RegisterPropertyString(Property::URI, '/');
+        $this->RegisterPropertyInteger(Property::Interval, 0);
+        $this->RegisterPropertyBoolean(Property::BasicAuth, false);
+        $this->RegisterPropertyString(Property::Username, '');
+        $this->RegisterPropertyString(Property::Password, '');
+        $this->RegisterPropertyString(Property::Origins, '');
+        $this->RegisterPropertyString(Property::Protocols, '');
+        $this->RegisterTimer(Timer::KeepAlive, 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'' . Action::KeepAlive . '\', true);');
+        $this->Multi_Clients = new ClientList();
+        $this->ParentID = 0;
+        $this->ChildInterfaces = [];
     }
 
     /**
-     * Interne Funktion des SDK.
+     * ApplyChanges
+     *
+     * @return void
      */
-    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    public function ApplyChanges(): void
     {
-        switch ($Message) {
-            case IPS_KERNELMESSAGE:
-                if ($Data[0] != KR_READY) {
-                    break;
-                }
-                // No break. Add additional comment above this line if intentional
-            case IPS_KERNELSTARTED:
-                $this->ApplyChanges();
-                break;
-            case IPS_KERNELSHUTDOWN:
-                $this->DisconnectAllClients();
-                break;
-            case FM_DISCONNECT:
-                $this->NoNewClients = true;
-                $this->RemoveAllClients();
-                $this->RegisterParent();
-                break;
-            case FM_CONNECT:
-                $this->ApplyChanges();
-                break;
-            case IM_CHANGESTATUS:
-                if ($SenderID == $this->ParentID) {
-                    if ($Data[0] == IS_ACTIVE) {
-                        $this->NoNewClients = false;
-                    } else {
-                        $this->NoNewClients = true;
-                        $this->RemoveAllClients();
-                    }
-                }
-                break;
-        }
-    }
-
-    /**
-     * Interne Funktion des SDK.
-     */
-    public function GetConfigurationForm()
-    {
-        $data = json_decode(file_get_contents(__DIR__ . '/form.json'));
-        if ((float) IPS_GetKernelVersion() < 4.2) {
-            $data->elements[8]->type = 'ValidationTextBox';
-            $data->elements[8]->caption = 'Path to certificate';
-            unset($data->elements[8]->extensions);
-            $data->elements[9]->type = 'ValidationTextBox';
-            $data->elements[9]->caption = 'Path to private key';
-            unset($data->elements[9]->extensions);
-        }
-        return json_encode($data);
-    }
-
-    /**
-     * Interne Funktion des SDK.
-     */
-    public function GetConfigurationForParent()
-    {
-        $Config['Port'] = $this->ReadPropertyInteger('Port');
-        $Config['Open'] = $this->ReadPropertyBoolean('Open');
-        return json_encode($Config);
-    }
-
-    /**
-     * Interne Funktion des SDK.
-     */
-    public function ApplyChanges()
-    {
-        $this->NoNewClients = true;
-
-        if ((float) IPS_GetKernelVersion() < 4.2) {
-            $this->RegisterMessage(0, IPS_KERNELMESSAGE);
-        } else {
-            $this->RegisterMessage(0, IPS_KERNELSTARTED);
-            $this->RegisterMessage(0, IPS_KERNELSHUTDOWN);
-        }
-
+        $this->RegisterMessage(0, IPS_KERNELSTARTED);
+        $this->RegisterMessage(0, IPS_KERNELSHUTDOWN);
         $this->RegisterMessage($this->InstanceID, FM_CONNECT);
         $this->RegisterMessage($this->InstanceID, FM_DISCONNECT);
-
-        if (IPS_GetKernelRunlevel() != KR_READY) {
-            return;
-        }
-
-        $this->SetTimerInterval('KeepAlivePing', 0);
-
-        $OldParentID = $this->ParentID;
-        if ($this->HasActiveParent() && ($OldParentID > 0)) {
-            $this->DisconnectAllClients();
-        }
+        $this->RegisterMessage($this->InstanceID, FM_CHILDADDED);
+        $this->RegisterMessage($this->InstanceID, FM_CHILDREMOVED);
+        $this->ChildInterfaces = [];
 
         parent::ApplyChanges();
 
-        $NewState = IS_ACTIVE;
-        $this->UseTLS = $this->ReadPropertyBoolean('TLS');
-        $this->UsePlain = $this->ReadPropertyBoolean('Plain');
-        //$this->SendDebug('UsePlain', ($this->UsePlain ? "true" : "false"), 0);
-        //$this->SendDebug('UseTLS', ($this->UseTLS ? "true" : "false"), 0);
-        if ($this->UseTLS) {
-            $basedir = IPS_GetKernelDir() . 'cert';
-            if (!file_exists($basedir)) {
-                mkdir($basedir);
-            }
-            if (($this->ReadPropertyString('CertFile') == '') && ($this->ReadPropertyString('KeyFile') == '')) {
-                return $this->CreateNewCert($basedir);
-            }
-
-            try {
-                if ((float) IPS_GetKernelVersion() < 4.2) {
-                    $CertFile = @file_get_contents($this->ReadPropertyString('CertFile'));
-                    $KeyFile = @file_get_contents($this->ReadPropertyString('KeyFile'));
-                } else {
-                    //Convert old settings
-                    $CertFile = $this->ReadPropertyString('CertFile');
-                    $KeyFile = $this->ReadPropertyString('KeyFile');
-                    if (is_file($CertFile)) {
-                        IPS_SetProperty($this->InstanceID, 'CertFile', @file_get_contents($this->ReadPropertyString('CertFile')));
-                    }
-                    if (is_file($KeyFile)) {
-                        IPS_SetProperty($this->InstanceID, 'KeyFile', @file_get_contents($this->ReadPropertyString('KeyFile')));
-                    }
-                    if (IPS_HasChanges($this->InstanceID)) {
-                        IPS_ApplyChanges($this->InstanceID);
-                        return;
-                    }
-
-                    // Read new settings
-                    $CertFile = base64_decode($CertFile);
-                    $KeyFile = base64_decode($KeyFile);
-                }
-
-                if ($CertFile) {
-                    $this->CertData = 'data://text/plain;base64,' . base64_encode($CertFile);
-                } else {
-                    throw new Exception('Certificate missing or not found');
-                }
-
-                if ($KeyFile) {
-                    $this->KeyData = 'data://text/plain;base64,' . base64_encode($KeyFile);
-                } else {
-                    throw new Exception('Private key missing or not found');
-                }
-
-                //                if (strlen($this->ReadPropertyString("KeyPassword")) == 0)
-                //                    throw new Exception('Password for private key missing');
-
-                $this->KeyPassword = $this->ReadPropertyString('KeyPassword');
-            } catch (Exception $exc) {
-                echo $this->Translate($exc->getMessage());
-                $this->UseTLS = false;
-                $NewState = IS_EBASE + 1;
-            }
+        $this->SetTimerInterval(Timer::KeepAlive, 0);
+        if (IPS_GetKernelRunlevel() != KR_READY) {
+            $this->Multi_Clients = new ClientList();
+            return;
         }
-
-        $Open = $this->ReadPropertyBoolean('Open');
-        $Port = $this->ReadPropertyInteger('Port');
-        $this->PingInterval = $this->ReadPropertyInteger('Interval');
-        if (!$Open) {
-            $NewState = IS_INACTIVE;
-        } else {
-            if (($Port < 1) || ($Port > 65535)) {
-                $NewState = IS_EBASE + 2;
-                $Open = false;
-                trigger_error($this->Translate('Port invalid'), E_USER_NOTICE);
-            } else {
-                if (($this->PingInterval != 0) && ($this->PingInterval < 5)) {
-                    $this->PingInterval = 0;
-                    $NewState = IS_EBASE + 4;
-                    $Open = false;
-                    trigger_error($this->Translate('Ping interval to small'), E_USER_NOTICE);
-                }
-            }
-        }
-        $ParentID = $this->RegisterParent();
-
-        // Zwangskonfiguration des ServerSocket
-        if ($ParentID > 0) {
-            if (IPS_GetProperty($ParentID, 'Port') != $Port) {
-                IPS_SetProperty($ParentID, 'Port', $Port);
-            }
-            if (IPS_GetProperty($ParentID, 'Open') != $Open) {
-                IPS_SetProperty($ParentID, 'Open', $Open);
-            }
-            if (IPS_HasChanges($ParentID)) {
-                @IPS_ApplyChanges($ParentID);
-            }
-        } else {
-            if ($Open) {
-                $NewState = IS_INACTIVE;
-                $Open = false;
-            }
-        }
-
-        if ($Open && !$this->HasActiveParent()) {
-            $NewState = IS_EBASE + 2;
-        }
-
-        $this->SetStatus($NewState);
-        $this->NoNewClients = false;
+        // Geänderte Einstellungen gelten nur für neue Verbindungen, darum alle bestehenden trennen.
+        $this->CloseAllClients(CloseCode::GoingAway);
+        $this->UpdateChildInterfaces();
+        $this->RegisterParent();
+        $this->IOChangeState($this->HasActiveParent() ? IS_ACTIVE : IS_INACTIVE);
     }
 
-    //################# DATAPOINTS CHILDS
     /**
-     * Interne Funktion des SDK. Nimmt Daten von Childs entgegen und sendet Diese weiter.
+     * MessageSink
+     *
+     * @param  int $TimeStamp
+     * @param  int $SenderID
+     * @param  int $Message
+     * @param  array $Data
+     * @return void
+     */
+    public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
+    {
+        switch ($Message) {
+            case IPS_KERNELSTARTED:
+                $this->ApplyChanges();
+                return;
+            case IPS_KERNELSHUTDOWN:
+                $this->CloseAllClients(CloseCode::GoingAway);
+                return;
+            case FM_CHILDADDED:
+            case FM_CHILDREMOVED:
+                $this->UpdateChildInterfaces();
+                return;
+        }
+        $this->IOMessageSink($TimeStamp, $SenderID, $Message, $Data);
+    }
+
+    /**
+     * GetCompatibleParents
+     *
+     * @return string
+     */
+    public function GetCompatibleParents(): string
+    {
+        return json_encode([
+            'type'      => 'require',
+            'moduleIDs' => [DataID::ServerSocketModule]
+        ]);
+    }
+
+    /**
+     * GetConfigurationForm
+     *
+     * @return string
+     */
+    public function GetConfigurationForm(): string
+    {
+        $Form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
+        foreach ($Form['actions'] as &$Element) {
+            if (($Element['name'] ?? '') === 'Clients') {
+                $Element['values'] = $this->GetClientRows();
+            }
+        }
+        return json_encode($Form);
+    }
+
+    /**
+     * RequestAction
+     *
+     * @param  string $Ident
+     * @param  mixed $Value
+     * @return void
+     */
+    public function RequestAction(string $Ident, mixed $Value): void
+    {
+        if ($this->IORequestAction($Ident, $Value)) {
+            return;
+        }
+        switch ($Ident) {
+            case Action::KeepAlive:
+                $this->KeepAlive();
+                return;
+            case Action::RefreshClients:
+                $this->UpdateFormField('Clients', 'values', json_encode($this->GetClientRows()));
+                return;
+        }
+        echo sprintf($this->Translate('Invalid Ident: %s'), $Ident) . PHP_EOL;
+    }
+
+    /**
+     * Daten vom Server Socket.
      *
      * @param string $JSONString
-     * @result bool true wenn Daten gesendet werden konnten, sonst false.
+     * @return string
      */
-    public function ForwardData($JSONString)
+    public function ReceiveData(string $JSONString): string
     {
-        $Data = json_decode($JSONString);
-        if ($Data->DataID == '{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}') {
-            $this->SendDebug('Forward Broadcast', utf8_decode($Data->Buffer), 0);
-            $Clients = $this->Multi_Clients;
-            foreach ($Clients as $Client) {
-                $Data->FrameTyp = $this->{'OpCode' . $Client->ClientIP . $Client->ClientPort};
-                $Data->Fin = true;
-                $this->Send(utf8_decode($Data->Buffer), $Data->FrameTyp, $Client, $Data->Fin);
-            }
-            return true;
-        }
+        $Data = json_decode($JSONString, true);
+        $IP = (string) $Data['ClientIP'];
+        $Port = (int) $Data['ClientPort'];
+        $Type = (int) $Data['Type'];
+        $Payload = (string) hex2bin((string) $Data['Buffer']);
+        $Name = (new Client($IP, $Port))->Name();
+        $ChildPackets = [];
 
-        $Client = $this->Multi_Clients->GetByIpPort(new Websocket_Client($Data->ClientIP, $Data->ClientPort));
-        if ($Client === false) {
-            trigger_error($this->Translate('Unknow client') . ': ' . $Data->ClientIP . ':' . $Data->ClientPort, E_USER_NOTICE);
-            return false;
-        }
-        if ($Client->State != WebSocketState::Connected) {
-            trigger_error($this->Translate('Client not connected') . ': ' . $Data->ClientIP . ':' . $Data->ClientPort, E_USER_NOTICE);
-            return false;
-        }
-        $this->SendDebug('Forward', utf8_decode($Data->Buffer), 0);
-
-        if ($Data->DataID == '{714B71FB-3D11-41D1-AFAC-E06F1E983E09}') {
-            if ($Data->FrameTyp == WebSocketOPCode::close) {
-                return $this->SendDisconnect($Client);
-            }
-            if ($Data->FrameTyp == WebSocketOPCode::ping) {
-                return $this->SendPing($Client->ClientIP, $Client->ClientPort, utf8_decode($Data->Buffer));
-            }
-            if (($Data->FrameTyp < 0) || ($Data->FrameTyp > 2)) {
-                trigger_error($this->Translate('FrameTyp invalid') . ': ' . $Data->ClientIP . ':' . $Data->ClientPort, E_USER_NOTICE);
-                return false;
-            }
-        } else { //{C8792760-65CF-4C53-B5C7-A30FCC84FEFE}
-            if (property_exists($Data, 'Type')) {
-                if ($Data->Type == 2) {
-                    return $this->SendDisconnect($Client);
-                }
-            }
-            //Type fehlt
-            $Data->FrameTyp = $this->{'OpCode' . $Client->ClientIP . $Client->ClientPort};
-            $Data->Fin = true;
-        }
-
-        $this->Send(utf8_decode($Data->Buffer), $Data->FrameTyp, $Client, $Data->Fin);
-        return true;
-    }
-
-    //################# DATAPOINTS PARENT
-    /**
-     * Empfängt Daten vom Parent.
-     *
-     * @param string $JSONString Das empfangene JSON-kodierte Objekt vom Parent.
-     */
-    public function ReceiveData($JSONString)
-    {
-        $data = json_decode($JSONString);
-        unset($data->DataID);
-        //$this->SendDebug('incoming', $data, 0);
-        $Payload = utf8_decode($data->Buffer);
+        $this->LockClients();
         $Clients = $this->Multi_Clients;
-        $IncomingClient = new Websocket_Client($data->ClientIP, $data->ClientPort, WebSocketState::init);
-        $Client = $Clients->GetByIpPort($IncomingClient);
-        $this->SendDebug(($Client ? 'OLD' : 'NEW') . ' CLIENT', SocketType::ToString($data->Type), 0);
-        switch ($data->Type) {
-            case 0: /* Data */
-                if ($Client === false) {
-                    $this->SendDebug('no Connection for Data found', $IncomingClient->ClientIP . ':' . $IncomingClient->ClientPort, 0);
-                    $this->CloseConnection($IncomingClient);
+        $Client = $Clients->Get($IP, $Port);
+        switch ($Type) {
+            case SocketType::Connected:
+                $this->SendDebug('Connected [' . $Name . ']', '', 0);
+                $Client = new Client($IP, $Port);
+                $Client->LastActivity = time();
+                $Clients->Update($Client);
+                break;
+            case SocketType::Disconnected:
+                $this->SendDebug('Disconnected [' . $Name . ']', '', 0);
+                if ($Client !== null) {
+                    $this->FinishClient($Client, $ChildPackets);
+                    $Clients->Remove($IP, $Port);
+                }
+                break;
+            default:
+                if ($Client === null) {
+                    // Symcon stellt Pakete in parallelen Threads zu: Daten können nach der Meldung „getrennt“
+                    // ankommen. Nur Daten, die wie der Beginn einer HTTP-Anfrage aussehen, eröffnen einen Client
+                    // (z.B. Verbindung bestand schon vor dem Start der Instanz), alles andere wird verworfen.
+                    if (preg_match('/^[A-Z]{1,10}( |$)/', substr($Payload, 0, 11)) !== 1) {
+                        $this->SendDebug('Discarded [' . $Name . ']', 'Data from unknown connection', 0);
+                        break;
+                    }
+                    $Client = new Client($IP, $Port);
+                }
+                $this->ProcessData($Client, $Payload, $ChildPackets);
+                if ($Client->State === State::Closed) {
+                    $this->CloseSocket($Client);
+                    $Clients->Remove($IP, $Port);
                 } else {
-                    $this->ProcessIncomingData($Client, $Payload);
                     $Clients->Update($Client);
                 }
                 break;
-            case 1: /* Connected */
-                if (!$this->NoNewClients) {
-                    $this->SendDebug('new Connection', $IncomingClient->ClientIP . ':' . $IncomingClient->ClientPort, 0);
-                    $this->ClearClientBuffer($IncomingClient);
-                    $Clients->Update($IncomingClient);
-                }
-                break;
-            case 2: /* Disconnected */
-                if ($Client === false) {
-                    $this->SendDebug('no Connection to disconnect found', $IncomingClient->ClientIP . ':' . $IncomingClient->ClientPort, 0);
-                } else {
-                    $Clients->Remove($Client);
-                    $this->ClearClientBuffer($Client);
-                }
-                break;
         }
         $this->Multi_Clients = $Clients;
+        $this->UnlockClients();
+
+        $this->SendToChildren($ChildPackets);
         $this->SetNextTimer();
+        return '';
+    }
+
+    /**
+     * Daten von den Childs.
+     *
+     * @param string $JSONString
+     * @return string
+     */
+    public function ForwardData(string $JSONString): string
+    {
+        $Data = json_decode($JSONString, true);
+        $Buffer = (string) hex2bin((string) ($Data['Buffer'] ?? ''));
+        $IP = (string) ($Data['ClientIP'] ?? '');
+        $Port = (int) ($Data['ClientPort'] ?? 0);
+        switch ($Data['DataID']) {
+            case DataID::SimpleTX:
+                $this->SendDebug('Forward broadcast', $Buffer, 0);
+                $this->SendMessageTo('', 0, null, $Buffer);
+                return '';
+            case DataID::SocketTX:
+                $Type = (int) ($Data['Type'] ?? SocketType::Data);
+                if ($Type === SocketType::Disconnected) {
+                    $this->DisconnectClient($IP, $Port);
+                    return '';
+                }
+                if ($Type === SocketType::Connected) {
+                    return '';
+                }
+                $this->SendDebug('Forward [' . Client::Key($IP, $Port) . ']', $Buffer, 0);
+                $this->SendMessageTo($IP, $Port, null, $Buffer);
+                return '';
+            case DataID::WebSocketTX:
+                $OpCode = (int) ($Data['FrameTyp'] ?? OpCode::Text);
+                $Fin = (bool) ($Data['Fin'] ?? true);
+                // Optional: nur Clients unter dieser URI (relativ zur eingestellten URI, ohne Query).
+                $URIPath = (string) ($Data['URI'] ?? '');
+                $URIPath = ($URIPath === '') ? '' : $this->NormalizePath(explode('?', $URIPath, 2)[0]);
+                $this->SendDebug('Forward [' . Client::Key($IP, $Port) . (($URIPath === '') ? '' : ' ' . $URIPath) . '] ' . OpCode::ToString($OpCode), $Buffer, 0);
+                switch ($OpCode) {
+                    case OpCode::Close:
+                        $this->DisconnectClients($IP, $Port, $URIPath);
+                        return '';
+                    case OpCode::Ping:
+                        if (strlen($Buffer) > Frame::MaxControlPayload) {
+                            echo $this->Translate('Ping payload too long (max. 125 bytes)') . PHP_EOL;
+                            return '';
+                        }
+                        $this->SendMessageTo($IP, $Port, OpCode::Ping, $Buffer, true, $URIPath);
+                        return '';
+                    case OpCode::Text:
+                    case OpCode::Binary:
+                    case OpCode::Continuation:
+                        $this->SendMessageTo($IP, $Port, $OpCode, $Buffer, $Fin, $URIPath);
+                        return '';
+                }
+                echo sprintf($this->Translate('Invalid FrameTyp: %d'), $OpCode) . PHP_EOL;
+                return '';
+        }
+        return '';
     }
 
     //################# PUBLIC
-    /**
-     * Wird vom Timer aufgerufen.
-     * Sendet einen Ping an den Client welcher als nächstes das Timeout erreicht.
-     */
-    public function KeepAlive()
-    {
-        $this->SendDebug('KeepAlive', 'start', 0);
-        $this->SetTimerInterval('KeepAlivePing', 0);
-        $Client = true;
 
-        while ($Client) {
-            $Clients = $this->Multi_Clients;
-            $Client = $Clients->GetNextTimeout(1);
-            if ($Client === false) {
-                break;
-            }
-            if (@$this->SendPing($Client->ClientIP, $Client->ClientPort, '') === false) {
-                $this->SendDebug('TIMEOUT ' . $Client->ClientIP . ':' . $Client->ClientPort, 'Ping timeout', 0);
-            }
+    /**
+     * Sendet einen Text an einen Client oder alle Clients.
+     *
+     * @param string $ClientIP   IP-Adresse des Clients, leer = alle Clients.
+     * @param int    $ClientPort Port des Clients, 0 = alle Verbindungen der IP-Adresse.
+     * @param string $Text       Der Text (UTF-8).
+     *
+     * @return bool True bei Erfolg.
+     */
+    public function SendText(string $ClientIP, int $ClientPort, string $Text): bool
+    {
+        if (!mb_check_encoding($Text, 'UTF-8')) {
+            echo $this->Translate('Text is not valid UTF-8') . PHP_EOL;
+            return false;
         }
-        $this->SendDebug('KeepAlive', 'end', 0);
+        return $this->SendMessageTo($ClientIP, $ClientPort, OpCode::Text, $Text);
     }
 
     /**
-     * Versendet einen Ping an einen Client.
+     * Sendet Binärdaten an einen Client oder alle Clients.
      *
-     * @param string $ClientIP   Die IP-Adresse des Client.
-     * @param int $ClientPort Der Port des Client.
-     * @param string $Text       Der Payload des Ping.
+     * @param string $ClientIP   IP-Adresse des Clients, leer = alle Clients.
+     * @param int    $ClientPort Port des Clients, 0 = alle Verbindungen der IP-Adresse.
+     * @param string $Data       Die Daten.
      *
-     * @return bool True bei Erfolg, im Fehlerfall wird eine Warnung und false ausgegeben.
+     * @return bool True bei Erfolg.
      */
-    public function SendPing(string $ClientIP, int $ClientPort, string $Text)
+    public function SendBinary(string $ClientIP, int $ClientPort, string $Data): bool
     {
-        $Client = $this->Multi_Clients->GetByIpPort(new Websocket_Client($ClientIP, $ClientPort));
-        if ($Client === false) {
-            $this->SendDebug('Unknow client', $ClientIP . ':' . $ClientPort, 0);
-            trigger_error($this->Translate('Unknow client') . ': ' . $ClientIP . ':' . $ClientPort, E_USER_NOTICE);
+        return $this->SendMessageTo($ClientIP, $ClientPort, OpCode::Binary, $Data);
+    }
+
+    /**
+     * Sendet einen Ping an einen Client und wartet auf das Pong.
+     *
+     * @param string $ClientIP   IP-Adresse des Clients.
+     * @param int    $ClientPort Port des Clients.
+     * @param string $Text       Payload des Ping (max. 125 Byte).
+     *
+     * @return bool True, wenn der Client mit dem gleichen Payload antwortet.
+     */
+    public function SendPing(string $ClientIP, int $ClientPort, string $Text): bool
+    {
+        if (strlen($Text) > Frame::MaxControlPayload) {
+            echo $this->Translate('Ping payload too long (max. 125 bytes)') . PHP_EOL;
             return false;
         }
-        if ($Client->State != WebSocketState::Connected) {
-            $this->SendDebug('Client not connected', $ClientIP . ':' . $ClientPort, 0);
-            trigger_error($this->Translate('Client not connected') . ': ' . $ClientIP . ':' . $ClientPort, E_USER_NOTICE);
+        $this->LockClients();
+        $Clients = $this->Multi_Clients;
+        $Client = $Clients->Get($ClientIP, $ClientPort);
+        if (($Client === null) || ($Client->State !== State::Connected)) {
+            $this->UnlockClients();
+            echo sprintf($this->Translate('Client %s is not connected'), Client::Key($ClientIP, $ClientPort)) . PHP_EOL;
             return false;
         }
-        $this->SendDebug('Send Ping' . $Client->ClientIP . ':' . $Client->ClientPort, $Text, 0);
-        $this->Send($Text, WebSocketOPCode::ping, $Client);
-        $Result = $this->WaitForPong($Client);
-        $this->{'Pong' . $Client->ClientIP . $Client->ClientPort} = '';
-        if ($Result === false) {
-            $this->SendDebug('Timeout ' . $Client->ClientIP . ':' . $Client->ClientPort, '', 0);
-            trigger_error($this->Translate('Timeout'), E_USER_NOTICE);
-            $this->RemoveOneClient($Client);
-            $this->CloseConnection($Client);
+        $Client->PongReceived = false;
+        $Client->PongPayload = '';
+        $Client->PingSent = time();
+        $Clients->Update($Client);
+        $this->Multi_Clients = $Clients;
+        $Sent = $this->SendFrame($Client, new Frame(OpCode::Ping, $Text));
+        $this->UnlockClients();
+        if (!$Sent) {
+            echo $this->Translate('Sending failed') . PHP_EOL;
             return false;
         }
-        if ($Result !== $Text) {
-            $this->SendDebug('Error in Pong ' . $Client->ClientIP . ':' . $Client->ClientPort, $Result, 0);
-            trigger_error($this->Translate('Wrong pong received'), E_USER_NOTICE);
-            $this->RemoveOneClient($Client);
-            $this->SendDisconnect($Client);
-            return false;
+        $this->SetNextTimer();
+
+        for ($Waited = 0; $Waited < Limits::PingWait; $Waited += 10) {
+            usleep(10000);
+            $Client = $this->Multi_Clients->Get($ClientIP, $ClientPort);
+            if ($Client === null) {
+                echo sprintf($this->Translate('Client %s is not connected'), Client::Key($ClientIP, $ClientPort)) . PHP_EOL;
+                return false;
+            }
+            if ($Client->PongReceived) {
+                if ($Client->PongPayload !== $Text) {
+                    echo $this->Translate('Wrong pong received') . PHP_EOL;
+                    return false;
+                }
+                return true;
+            }
         }
-        return true;
+        echo $this->Translate('Timeout while waiting for pong') . PHP_EOL;
+        return false;
+    }
+
+    /**
+     * Trennt die Verbindung zu einem Client (Close 1000).
+     *
+     * @param string $ClientIP   IP-Adresse des Clients.
+     * @param int    $ClientPort Port des Clients, 0 = alle Verbindungen der IP-Adresse.
+     *
+     * @return bool True bei Erfolg.
+     */
+    public function DisconnectClient(string $ClientIP, int $ClientPort): bool
+    {
+        return $this->DisconnectClients($ClientIP, $ClientPort);
+    }
+
+    /**
+     * Liefert alle Verbindungen.
+     *
+     * @return array Liste mit IP, Port, State, ConnectedSince, LastActivity, Protocol und URI (relativ zur eingestellten URI) je Verbindung.
+     */
+    public function GetClients(): array
+    {
+        $Result = [];
+        foreach ($this->Multi_Clients->GetAll() as $Client) {
+            $Result[] = [
+                'IP'             => $Client->IP,
+                'Port'           => $Client->Port,
+                'State'          => State::ToString($Client->State),
+                'ConnectedSince' => $Client->ConnectedSince,
+                'LastActivity'   => $Client->LastActivity,
+                'Protocol'       => $Client->Protocol,
+                'URI'            => $Client->URI
+            ];
+        }
+        return $Result;
+    }
+
+    //################# PROTECTED
+
+    /**
+     * Wird vom InstanceStatus-Trait bei Statusänderungen des Parent aufgerufen.
+     *
+     * @param int $State Neuer Status des Parent.
+     */
+    protected function IOChangeState(int $State): void
+    {
+        if ($State == IS_ACTIVE) {
+            $Interval = $this->ReadPropertyInteger(Property::Interval);
+            if (($Interval > 0) && ($Interval < Limits::MinInterval)) {
+                $this->SetStatus(Status::IntervalTooSmall);
+            } else {
+                $this->SetStatus(IS_ACTIVE);
+            }
+        } else {
+            $this->DropAllClients();
+            $this->SetStatus(IS_INACTIVE);
+        }
+        $this->SetSummary($this->BuildSummary());
     }
 
     //################# PRIVATE
+
     /**
-     * Erzeugt ein selbst-signiertes Zertifikat.
+     * Verarbeitet empfangene Rohdaten eines Clients.
      *
-     * @param string $basedir Der Speicherort der Zertifikate.
-     *
-     * @return bool True bei Erflog, sonst false
+     * @param Client $Client       Der Client, wird verändert.
+     * @param string $Payload      Die Rohdaten.
+     * @param array  $ChildPackets Nachrichten an die Childs, wird ergänzt.
      */
-    private function CreateNewCert(string $basedir)
+    private function ProcessData(Client $Client, string $Payload, array &$ChildPackets): void
     {
-        $CN = 'IPSymcon';
-        $EMAIL = IPS_GetLicensee();
-        $basedir .= DIRECTORY_SEPARATOR . $this->InstanceID;
-        $configfile = $basedir . '.cnf';
-        $certfile = $basedir . '.cer';
-        $keyfile = $basedir . '.key';
-        $newLine = "\r\n";
-
-        $strCONFIG = 'default_md = sha256' . $newLine;
-        $strCONFIG .= 'default_days = 3650' . $newLine;
-        $strCONFIG .= $newLine;
-        $strCONFIG .= 'x509_extensions = x509v3' . $newLine;
-        $strCONFIG .= '[ req ]' . $newLine;
-        $strCONFIG .= 'default_bits = 2048' . $newLine;
-        $strCONFIG .= 'distinguished_name = req_DN' . $newLine;
-        $strCONFIG .= 'string_mask = nombstr' . $newLine;
-        $strCONFIG .= 'prompt = no' . $newLine;
-        $strCONFIG .= 'req_extensions = v3_req' . $newLine;
-        $strCONFIG .= $newLine;
-        $strCONFIG .= '[ req_DN ]' . $newLine;
-        $strCONFIG .= 'countryName = DE' . $newLine;
-        $strCONFIG .= 'stateOrProvinceName = none' . $newLine;
-        $strCONFIG .= 'localityName = none' . $newLine;
-        $strCONFIG .= '0.organizationName = "Home"' . $newLine;
-        $strCONFIG .= 'organizationalUnitName  = "IPS"' . $newLine;
-        $strCONFIG .= 'commonName = ' . $CN . $newLine;
-        $strCONFIG .= 'emailAddress = ' . $EMAIL . $newLine;
-        $strCONFIG .= $newLine;
-        $strCONFIG .= '[ v3_req ]' . $newLine;
-        $strCONFIG .= 'basicConstraints=CA:FALSE' . $newLine;
-        $strCONFIG .= 'subjectKeyIdentifier=hash' . $newLine;
-        $strCONFIG .= $newLine;
-        $strCONFIG .= '[ x509v3 ]' . $newLine;
-        $strCONFIG .= 'basicConstraints=CA:FALSE' . $newLine;
-        $strCONFIG .= 'nsCertType       = server' . $newLine;
-        $strCONFIG .= 'keyUsage = digitalSignature,nonRepudiation,keyEncipherment' . $newLine;
-        $strCONFIG .= 'extendedKeyUsage = msSGC,nsSGC,serverAuth' . $newLine;
-        $strCONFIG .= 'subjectKeyIdentifier=hash' . $newLine;
-        $strCONFIG .= 'authorityKeyIdentifier=keyid,issuer:always' . $newLine;
-        $strCONFIG .= 'issuerAltName=issuer:copy' . $newLine;
-        $strCONFIG .= 'subjectAltName = IP:192.168.201.34' . $newLine;
-        $strCONFIG .= $newLine;
-        //        $strCONFIG .= '[alt_names]' . $newLine;
-        //        $strCONFIG .= 'email = '.$EMAIL . $newLine;
-        //        $strCONFIG .= 'IP = 192.168.201.34' . $newLine;
-        //        $strCONFIG .= $newLine;
-
-        $fp = fopen($configfile, 'w');
-        fwrite($fp, $strCONFIG);
-        fclose($fp);
-
-        $dn = [
-            'countryName'            => 'DE',
-            'stateOrProvinceName'    => 'none',
-            'localityName'           => 'none',
-            'organizationName'       => 'Home',
-            'organizationalUnitName' => 'IPS',
-            'commonName'             => $CN,
-            'emailAddress'           => $EMAIL
-        ];
-
-        $config = [
-            'config'      => $configfile,
-            'encrypt_key' => true
-        ];
-
-        $configKey = [
-            'config'           => $configfile,
-            'encrypt_key'      => true,
-            'digest_alg'       => 'sha512',
-            'private_key_bits' => 2048,
-            'private_key_type' => OPENSSL_KEYTYPE_RSA,
-        ];
-        $pk = openssl_pkey_new($configKey);
-        openssl_pkey_export($pk, $pkexport, 'Symcon', $config);
-        if ((float) IPS_GetKernelVersion() < 4.2) {
-            $fp = fopen($keyfile, 'w');
-            fwrite($fp, $pkexport);
-            fclose($fp);
-            IPS_SetProperty($this->InstanceID, 'KeyFile', $basedir . '.key');
-        } else {
-            IPS_SetProperty($this->InstanceID, 'KeyFile', base64_encode($pkexport));
-        }
-
-        $csr = openssl_csr_new($dn, $pk, $config);
-        if ($csr) {
-            $cert = openssl_csr_sign($csr, null, $pk, 730, $config);
-            if ($cert) {
-                openssl_x509_export($cert, $certout);
-                if ((float) IPS_GetKernelVersion() < 4.2) {
-                    $fp = fopen($certfile, 'w');
-                    fwrite($fp, $certout);
-                    fclose($fp);
-                    IPS_SetProperty($this->InstanceID, 'CertFile', $basedir . '.cer');
-                } else {
-                    IPS_SetProperty($this->InstanceID, 'CertFile', base64_encode($certout));
-                }
-            } else {
-                unlink($configfile);
-                return false;
+        $Client->ReceiveBuffer .= $Payload;
+        $Client->LastActivity = time();
+        if ($Client->State === State::Init) {
+            $HeaderLength = Handshake::HeaderLength($Client->ReceiveBuffer);
+            if ($HeaderLength === 0) {
+                return;
             }
+            if ($HeaderLength < 0) {
+                $this->SendDebug('Handshake [' . $Client->Name() . ']', 'Header too large', 0);
+                $this->LogClientError($Client, sprintf($this->Translate('Connection rejected (%s): %s'), HttpStatus::ToString(HttpStatus::HeaderTooLarge), $this->Translate('Header too large')));
+                $this->SendRaw($Client, Handshake::BuildErrorResponse(HttpStatus::HeaderTooLarge, time()));
+                $Client->State = State::Closed;
+                return;
+            }
+            $Header = substr($Client->ReceiveBuffer, 0, $HeaderLength);
+            $Client->ReceiveBuffer = (string) substr($Client->ReceiveBuffer, $HeaderLength);
+            $this->SendDebug('Handshake [' . $Client->Name() . ']', Handshake::MaskCredentials($Header), 0);
+            $Request = $this->CheckHandshake($Header);
+            if ($Request->Status !== HttpStatus::SwitchingProtocols) {
+                $Reason = $this->Translate($Request->Error) . (($Request->Detail === '') ? '' : ' (' . $Request->Detail . ')');
+                $this->SendDebug('Handshake rejected [' . $Client->Name() . ']', HttpStatus::ToString($Request->Status) . ': ' . $Reason, 0);
+                $this->LogClientError($Client, sprintf($this->Translate('Connection rejected (%s): %s'), HttpStatus::ToString($Request->Status), $Reason));
+                $this->SendRaw($Client, Handshake::BuildErrorResponse($Request->Status, time()));
+                $Client->State = State::Closed;
+                return;
+            }
+            $this->SendRaw($Client, Handshake::BuildAcceptResponse($Request, time()));
+            $Client->State = State::Connected;
+            $Client->ConnectedSince = time();
+            $Client->Protocol = $Request->Protocol;
+            $Client->URI = (string) $this->RelativeURI($Request);
+            $this->SendDebug('Handshake accepted [' . $Client->Name() . ']', $Request->Protocol, 0);
+            $ChildPackets = array_merge($ChildPackets, $this->BuildConnectedPackets($Client));
+        }
+        if (($Client->State !== State::Connected) && ($Client->State !== State::CloseSent)) {
+            return;
+        }
+        try {
+            while (($Frame = Frame::Parse($Client->ReceiveBuffer, Limits::MaxMessageSize)) !== null) {
+                $this->HandleFrame($Client, $Frame, $ChildPackets);
+                if ($Client->State === State::Closed) {
+                    return;
+                }
+            }
+        } catch (ProtocolException $Exception) {
+            $Reason = $this->Translate($Exception->getMessage()) . (($Exception->Detail === '') ? '' : ' (' . $Exception->Detail . ')');
+            $this->SendDebug('Protocol error [' . $Client->Name() . ']', $Reason, 0);
+            $this->LogClientError($Client, sprintf($this->Translate('Protocol error, connection closed with code %d: %s'), $Exception->getCode(), $Reason));
+            if ($Client->State === State::Connected) {
+                $this->SendFrame($Client, new Frame(OpCode::Close, Frame::ClosePayload($Exception->getCode())));
+            }
+            $this->FinishClient($Client, $ChildPackets);
+        }
+    }
+
+    /**
+     * Verarbeitet einen empfangenen Frame.
+     *
+     * @throws ProtocolException
+     */
+    private function HandleFrame(Client $Client, Frame $Frame, array &$ChildPackets): void
+    {
+        $this->SendDebug('Frame [' . $Client->Name() . '] ' . OpCode::ToString($Frame->OpCode) . ($Frame->Fin ? '' : ' (no FIN)'), $Frame->Payload, ($Frame->OpCode === OpCode::Text) ? 0 : 1);
+        $Client->PingSent = 0;
+        switch ($Frame->OpCode) {
+            case OpCode::Ping:
+                if ($Client->State === State::Connected) {
+                    $this->SendFrame($Client, new Frame(OpCode::Pong, $Frame->Payload));
+                }
+                return;
+            case OpCode::Pong:
+                $Client->PongReceived = true;
+                $Client->PongPayload = $Frame->Payload;
+                $ChildPackets[] = $this->BuildWebSocketPacket($Client, SocketType::Data, OpCode::Pong, $Frame->Payload);
+                return;
+            case OpCode::Close:
+                $this->HandleClose($Client, $Frame->Payload);
+                $this->FinishClient($Client, $ChildPackets);
+                return;
+            case OpCode::Text:
+            case OpCode::Binary:
+                if ($Client->FragmentOpCode !== 0) {
+                    throw new ProtocolException('Continuation frame expected', CloseCode::ProtocolError);
+                }
+                if (!$Frame->Fin) {
+                    $Client->FragmentOpCode = $Frame->OpCode;
+                    $Client->FragmentBuffer = $Frame->Payload;
+                    return;
+                }
+                $this->HandleMessage($Client, $Frame->OpCode, $Frame->Payload, $ChildPackets);
+                return;
+            case OpCode::Continuation:
+                if ($Client->FragmentOpCode === 0) {
+                    throw new ProtocolException('Unexpected continuation frame', CloseCode::ProtocolError);
+                }
+                if (strlen($Client->FragmentBuffer) + strlen($Frame->Payload) > Limits::MaxMessageSize) {
+                    throw new ProtocolException('Message too big', CloseCode::MessageTooBig);
+                }
+                $Client->FragmentBuffer .= $Frame->Payload;
+                if (!$Frame->Fin) {
+                    return;
+                }
+                $OpCode = $Client->FragmentOpCode;
+                $Message = $Client->FragmentBuffer;
+                $Client->FragmentOpCode = 0;
+                $Client->FragmentBuffer = '';
+                $this->HandleMessage($Client, $OpCode, $Message, $ChildPackets);
+                return;
+        }
+    }
+
+    /**
+     * Wertet einen empfangenen Close-Frame aus und beantwortet ihn.
+     *
+     * @throws ProtocolException
+     */
+    private function HandleClose(Client $Client, string $Payload): void
+    {
+        $Code = CloseCode::NoStatus;
+        if (strlen($Payload) === 1) {
+            throw new ProtocolException('Invalid close payload', CloseCode::ProtocolError);
+        }
+        if (strlen($Payload) >= 2) {
+            $Code = unpack('n', substr($Payload, 0, 2))[1];
+            if (!CloseCode::IsValidReceived($Code)) {
+                throw new ProtocolException('Invalid close code', CloseCode::ProtocolError, (string) $Code);
+            }
+            if (!mb_check_encoding((string) substr($Payload, 2), 'UTF-8')) {
+                throw new ProtocolException('Close reason is not valid UTF-8', CloseCode::InvalidPayload);
+            }
+        }
+        $this->SendDebug('Close [' . $Client->Name() . ']', 'Code ' . $Code, 0);
+        if ($Client->State === State::Connected) {
+            // Antwort auf ein Close vom Client: Statuscode zurücksenden (RFC 6455, 5.5.1).
+            $this->SendFrame($Client, new Frame(OpCode::Close, ($Code === CloseCode::NoStatus) ? '' : Frame::ClosePayload($Code)));
+        }
+    }
+
+    /**
+     * Gibt eine vollständige Nachricht an die Childs weiter.
+     *
+     * @throws ProtocolException
+     */
+    private function HandleMessage(Client $Client, int $OpCode, string $Message, array &$ChildPackets): void
+    {
+        if ($Client->State !== State::Connected) {
+            // Nach einem Close vom Server werden Daten verworfen.
+            return;
+        }
+        if (($OpCode === OpCode::Text) && !mb_check_encoding($Message, 'UTF-8')) {
+            throw new ProtocolException('Text is not valid UTF-8', CloseCode::InvalidPayload);
+        }
+        $Client->LastOpCode = $OpCode;
+        $ChildPackets[] = $this->BuildSocketPacket($Client, SocketType::Data, $Message);
+        $ChildPackets[] = ['DataID' => DataID::SimpleRX, 'Buffer' => bin2hex($Message)];
+        $ChildPackets[] = $this->BuildWebSocketPacket($Client, SocketType::Data, $OpCode, $Message);
+    }
+
+    /**
+     * Prüft den HTTP-Request gegen die Einstellungen der Instanz.
+     */
+    private function CheckHandshake(string $Header): HandshakeRequest
+    {
+        $Request = Handshake::Parse($Header);
+        if ($Request->Status !== HttpStatus::SwitchingProtocols) {
+            return $Request;
+        }
+        if ($this->RelativeURI($Request) === null) {
+            $Request->Status = HttpStatus::NotFound;
+            $Request->Error = 'Wrong URI';
+            $Request->Detail = $Request->Path;
+            return $Request;
+        }
+        if ($this->ReadPropertyBoolean(Property::BasicAuth)) {
+            if (!Handshake::CheckBasicAuth($Request->Headers['authorization'] ?? '', $this->ReadPropertyString(Property::Username), $this->ReadPropertyString(Property::Password))) {
+                $Request->Status = HttpStatus::Unauthorized;
+                $Request->Error = isset($Request->Headers['authorization']) ? 'Wrong credentials' : 'Authorization missing';
+                return $Request;
+            }
+        }
+        $Origins = array_map('strtolower', Handshake::SplitList($this->ReadPropertyString(Property::Origins)));
+        if (count($Origins) > 0) {
+            $Origin = strtolower($Request->Headers['origin'] ?? '');
+            if (!in_array($Origin, $Origins, true)) {
+                $Request->Status = HttpStatus::Forbidden;
+                $Request->Error = 'Origin not allowed';
+                $Request->Detail = $Origin;
+                return $Request;
+            }
+        }
+        $Offered = Handshake::SplitList($this->ReadPropertyString(Property::Protocols));
+        if (count($Offered) > 0) {
+            $Protocol = Handshake::SelectProtocol($Request->Headers['sec-websocket-protocol'] ?? '', $Offered);
+            if ($Protocol === null) {
+                $Request->Status = HttpStatus::BadRequest;
+                $Request->Error = 'No matching subprotocol';
+                return $Request;
+            }
+            $Request->Protocol = $Protocol;
+        }
+        return $Request;
+    }
+
+    /**
+     * Vereinheitlicht einen Pfad für den Vergleich ('/ws/' = '/ws').
+     */
+    private function NormalizePath(string $Path): string
+    {
+        return Client::NormalizePath($Path);
+    }
+
+    /**
+     * Liefert den Teil der angeforderten URI ab der eingestellten URI (Pfad samt Query).
+     * Eingestellt /ws: /ws → /, /ws/kueche?x=1 → /kueche?x=1, /wsx → null.
+     *
+     * @return string|null Relative URI, null wenn der Pfad nicht unter der eingestellten URI liegt.
+     */
+    private function RelativeURI(HandshakeRequest $Request): ?string
+    {
+        $Base = $this->NormalizePath($this->ReadPropertyString(Property::URI));
+        $Path = $this->NormalizePath($Request->Path);
+        if ($Base === '/') {
+            $Relative = $Path;
+        } elseif ($Path === $Base) {
+            $Relative = '/';
+        } elseif (str_starts_with($Path, $Base . '/')) {
+            $Relative = substr($Path, strlen($Base));
         } else {
-            unlink($configfile);
+            return null;
+        }
+        return $Relative . (($Request->Query === '') ? '' : '?' . $Request->Query);
+    }
+
+    /**
+     * Trennt einen, mehrere oder alle Clients (Close mit Code 1000).
+     *
+     * @param string $ClientIP   IP-Adresse, leer = alle Clients.
+     * @param int    $ClientPort Port, 0 = alle Verbindungen der IP-Adresse.
+     * @param string $URIPath    Nur Clients unter diesem Pfad (relativ zur eingestellten URI), leer = alle.
+     *
+     * @return bool True bei Erfolg.
+     */
+    private function DisconnectClients(string $ClientIP, int $ClientPort, string $URIPath = ''): bool
+    {
+        $Found = false;
+        $this->LockClients();
+        $Clients = $this->Multi_Clients;
+        foreach ($Clients->GetAll() as $Client) {
+            if ((($ClientIP !== '') && ($Client->IP !== $ClientIP)) || (($ClientPort !== 0) && ($Client->Port !== $ClientPort))) {
+                continue;
+            }
+            if (($URIPath !== '') && ($Client->URIPath() !== $URIPath)) {
+                continue;
+            }
+            $Found = true;
+            if ($Client->State === State::Connected) {
+                $this->SendDebug('Close [' . $Client->Name() . ']', 'Server closes connection', 0);
+                $this->SendFrame($Client, new Frame(OpCode::Close, Frame::ClosePayload(CloseCode::Normal)));
+                $Client->State = State::CloseSent;
+                $Client->CloseSent = time();
+                $Clients->Update($Client);
+            } elseif ($Client->State === State::Init) {
+                $this->CloseSocket($Client);
+                $Clients->Remove($Client->IP, $Client->Port);
+            }
+        }
+        $this->Multi_Clients = $Clients;
+        $this->UnlockClients();
+        $this->SetNextTimer();
+        if (!$Found && ($ClientIP !== '')) {
+            echo sprintf($this->Translate('Client %s is not connected'), Client::Key($ClientIP, $ClientPort)) . PHP_EOL;
             return false;
         }
-        unlink($configfile);
-        IPS_SetProperty($this->InstanceID, 'KeyPassword', 'Symcon');
-        IPS_ApplyChanges($this->InstanceID);
         return true;
     }
 
     /**
-     * Wertet den Handshake des Clients aus.
+     * Sendet eine Nachricht an einen, mehrere oder alle verbundenen Clients.
      *
-     * @param string $Data Die Daten des Clients.
+     * @param string   $IP     IP-Adresse, leer = alle Clients.
+     * @param int      $Port   Port, 0 = alle Verbindungen der IP-Adresse.
+     * @param int|null $OpCode OpCode, null = Typ der letzten empfangenen Nachricht des Clients.
+     * @param string   $Data   Payload.
+     * @param bool     $Fin    False, wenn weitere Fragmente folgen.
+     * @param string   $URIPath Nur Clients unter diesem Pfad (relativ zur eingestellten URI), leer = alle.
      *
-     * @return bool|int True bei Erfolg, HTTP_ERROR_CODES bei Fehler, false wenn nicht genug Daten.
+     * @return bool True bei Erfolg.
      */
-    private function ReceiveHandshake(string $Data)
+    private function SendMessageTo(string $IP, int $Port, ?int $OpCode, string $Data, bool $Fin = true, string $URIPath = ''): bool
     {
-        $this->SendDebug('Receive Handshake', $Data, 0);
-        if (preg_match("/^GET ?([^?#]*) HTTP\/1.1\r\n/", $Data, $match)) {
-            if (substr($Data, -4) != "\r\n\r\n") {
-                $this->SendDebug('WAIT', $Data, 0);
-                return false;
+        $Targets = $this->Multi_Clients->GetConnected($IP, $Port, $URIPath);
+        if (count($Targets) === 0) {
+            if ($IP === '') {
+                return true;
             }
+            echo sprintf($this->Translate('Client %s is not connected'), Client::Key($IP, $Port)) . PHP_EOL;
+            return false;
+        }
+        $Result = true;
+        foreach ($Targets as $Client) {
+            $Result = $this->SendFrame($Client, new Frame($OpCode ?? $Client->LastOpCode, $Data, $Fin)) && $Result;
+        }
+        if (!$Result) {
+            echo $this->Translate('Sending failed') . PHP_EOL;
+        }
+        return $Result;
+    }
 
-            if (trim($match[1]) != trim($this->ReadPropertyString('URI'))) {
-                $this->SendDebug('Wrong URI requested', $Data, 0);
-                return HTTP_ERROR_CODES::Not_Found;
-            }
-
-            if ($this->ReadPropertyBoolean('BasisAuth')) {
-                $realm = base64_encode($this->ReadPropertyString('Username') . ':' . $this->ReadPropertyString('Password'));
-                if (preg_match("/Authorization: Basic (.*)\r\n/", $Data, $match)) {
-                    if ($match[1] != $realm) {
-                        $this->SendDebug('Unauthorized Connection:', base64_decode($match[1]), 0);
-                        return HTTP_ERROR_CODES::Forbidden;
+    /**
+     * Wird vom Timer aufgerufen: sendet Pings, trennt Clients ohne Antwort und beendet hängende Verbindungen.
+     */
+    private function KeepAlive(): void
+    {
+        $Now = time();
+        $Interval = $this->ReadPropertyInteger(Property::Interval);
+        $ChildPackets = [];
+        $this->LockClients();
+        $Clients = $this->Multi_Clients;
+        foreach ($Clients->GetAll() as $Client) {
+            $Remove = false;
+            switch ($Client->State) {
+                case State::Init:
+                    if ($Now - $Client->LastActivity >= Limits::HandshakeTimeout) {
+                        $this->SendDebug('Timeout [' . $Client->Name() . ']', 'No handshake received', 0);
+                        $this->LogClientError($Client, sprintf($this->Translate('No handshake within %d seconds, connection closed'), Limits::HandshakeTimeout));
+                        $Remove = true;
                     }
-                } else {
-                    $this->SendDebug('Authorization missing', '', 0);
-                    return HTTP_ERROR_CODES::Unauthorized;
-                }
+                    break;
+                case State::CloseSent:
+                    if ($Now - $Client->CloseSent >= Limits::CloseTimeout) {
+                        $this->SendDebug('Timeout [' . $Client->Name() . ']', 'No close answer received', 0);
+                        $Remove = true;
+                    }
+                    break;
+                case State::Connected:
+                    if ($Interval < Limits::MinInterval) {
+                        break;
+                    }
+                    if ($Client->PingSent > 0) {
+                        if ($Now - $Client->PingSent >= Limits::PongTimeout) {
+                            $this->SendDebug('Timeout [' . $Client->Name() . ']', 'No pong received', 0);
+                            $this->LogClientError($Client, sprintf($this->Translate('No answer to ping within %d seconds, connection closed'), Limits::PongTimeout));
+                            $Remove = true;
+                        }
+                    } elseif ($Now - $Client->LastActivity >= $Interval) {
+                        $Client->PingSent = $Now;
+                        $this->SendFrame($Client, new Frame(OpCode::Ping, ''));
+                        $Clients->Update($Client);
+                    }
+                    break;
             }
-            if (preg_match("/Connection: (.*)\r\n/", $Data, $match)) {
-                if (strtolower($match[1]) != 'upgrade') {
-                    $this->SendDebug('WRONG Connection:', $match[1], 0);
-                    return HTTP_ERROR_CODES::Method_Not_Allowed;
-                }
-            } else {
-                $this->SendDebug('MISSING', 'Connection: Upgrade', 0);
-                return HTTP_ERROR_CODES::Bad_Request;
-            }
-
-            if (preg_match("/Upgrade: (.*)\r\n/", $Data, $match)) {
-                if (strtolower($match[1]) != 'websocket') {
-                    $this->SendDebug('WRONG Upgrade:', $match[1], 0);
-                    return HTTP_ERROR_CODES::Method_Not_Allowed;
-                }
-            } else {
-                $this->SendDebug('MISSING', 'Upgrade: websocket', 0);
-                return HTTP_ERROR_CODES::Bad_Request;
-            }
-
-            if (preg_match("/Sec-WebSocket-Version: (.*)\r\n/", $Data, $match)) {
-                if (strpos($match[1], '13') === false) {
-                    $this->SendDebug('WRONG Version:', $match[1], 0);
-                    return HTTP_ERROR_CODES::Not_Acceptable;
-                }
-            } else {
-                $this->SendDebug('MISSING', 'Sec-WebSocket-Version', 0);
-                return HTTP_ERROR_CODES::Bad_Request;
-            }
-
-            if (!preg_match("/Sec-WebSocket-Key: (.*)\r\n/", $Data, $match)) {
-                $this->SendDebug('MISSING', 'Sec-WebSocket-Key', 0);
-                return HTTP_ERROR_CODES::Bad_Request;
-            }
-
-            return true;
-        }
-        $this->SendDebug('Invalid HTTP-Request', $Data, 0);
-
-        return HTTP_ERROR_CODES::Bad_Request;
-    }
-
-    /**
-     * Sendet den HTTP-Response an den Client.
-     *
-     * @param int $Code   Der HTTP Code welcher versendet werden soll.
-     * @param string           $Data   Die empfangenen Daten des Clients.
-     * @param Websocket_Client $Client Der Client vom welchen die Daten empfangen wurden.
-     */
-    private function SendHandshake(int $Code, string $Data, Websocket_Client $Client)
-    {
-        preg_match("/Sec-WebSocket-Key: (.*)\r\n/", $Data, $match);
-        $SendKey = base64_encode(sha1($match[1] . '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', true));
-
-        $Header[] = 'HTTP/1.1 ' . HTTP_ERROR_CODES::ToString($Code);
-        if ($Code == HTTP_ERROR_CODES::Unauthorized) {
-            $Header[] = 'WWW-Authenticate: Basic';
-        }
-        //$Header[] = 'Date: '; // Datum fehlt !
-        $Header[] = 'Server: IP-Symcon Websocket Gateway';
-        if ($Code == HTTP_ERROR_CODES::Web_Socket_Protocol_Handshake) {
-            $Header[] = 'Connection: Upgrade';
-            $Header[] = 'Sec-WebSocket-Accept: ' . $SendKey;
-            $Header[] = 'Upgrade: websocket';
-            $Header[] = "\r\n";
-            $SendHeader = implode("\r\n", $Header);
-        } else {
-            $Header[] = 'Content-Length:' . strlen(HTTP_ERROR_CODES::ToString($Code));
-            $Header[] = "\r\n";
-            $SendHeader = implode("\r\n", $Header) . HTTP_ERROR_CODES::ToString($Code);
-        }
-
-        $this->SendDebug('SendHandshake ' . $Client->ClientIP . ':' . $Client->ClientPort, $SendHeader, 0);
-        $SendData = $this->MakeJSON($Client, $SendHeader);
-        if ($SendData) {
-            $this->SendDataToParent($SendData);
-        }
-    }
-
-    /**
-     * Erzeugt aus einen Datenframe ein JSON für den Datenaustausch mit dem IO.
-     *
-     * @param Websocket_Client $Client Der Client an welchen die Daten gesendet werden.
-     * @param string           $Data   Die Nutzdaten
-     * @param bool             $UseTLS Bei false wird TLS nicht benutzt, auch wenn der Client dies erwartet.
-     *
-     * @return bool|string Der JSON-String zum versand an den IO, im Fehlerfall false.
-     */
-    private function MakeJSON(Websocket_Client $Client, string $Data, $UseTLS = true, int $Type = SocketType::Data)
-    {
-        if ($Type == SocketType::Data) {
-            if ($UseTLS && $Client->UseTLS) {
-                $this->SendDebug('Send TLS', $Data, 0);
-
-                try {
-                    $this->lock($Client->ClientIP . $Client->ClientPort);
-                    $TLS = $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort};
-                    $Send = $TLS->output($Data)->decode();
-                    $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = $TLS;
-                    $this->unlock($Client->ClientIP . $Client->ClientPort);
-                } catch (Exception $exc) {
-                    return false;
-                }
-                $Data = $Send;
-            }
-            $this->SendDebug('Send', $Data, 0);
-        } else {
-            $this->SendDebug('Send', SocketType::ToString($Type), 0);
-        }
-        $SendData['DataID'] = '{C8792760-65CF-4C53-B5C7-A30FCC84FEFE}';
-        $SendData['Buffer'] = utf8_encode($Data);
-        $SendData['ClientIP'] = $Client->ClientIP;
-        $SendData['ClientPort'] = $Client->ClientPort;
-        $SendData['Type'] = $Type;
-        return json_encode($SendData);
-    }
-
-    /**
-     * Dekodiert die empfangenen Daten und sendet sie an die Childs.
-     *
-     * @param WebSocketFrame   $Frame  Ein Objekt welches einen kompletten Frame enthält.
-     * @param Websocket_Client $Client Der Client von welchem die Daten empfangen wurden.
-     */
-    private function DecodeFrame(WebSocketFrame $Frame, Websocket_Client $Client)
-    {
-        $this->SendDebug('DECODE', $Frame, ($Frame->OpCode == WebSocketOPCode::continuation) ? $this->PayloadTyp - 1 : $Frame->OpCode - 1);
-        switch ($Frame->OpCode) {
-            case WebSocketOPCode::ping:
-                $this->SendPong($Client, $Frame->Payload);
-                return;
-            case WebSocketOPCode::close:
-                $this->SendDebug('Receive', 'Client send stream close !', 0);
-                $Client->State = WebSocketState::CloseReceived;
-                $this->SendDisconnect($Client);
-                $this->SendDataToChilds('', $Client); // RAW Childs
-                return;
-            case WebSocketOPCode::text:
-            case WebSocketOPCode::binary:
-                $this->{'OpCode' . $Client->ClientIP . $Client->ClientPort} = $Frame->OpCode;
-                $Data = $Frame->Payload;
-                break;
-            case WebSocketOPCode::continuation:
-                $Data = $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} . $Frame->Payload;
-                break;
-            case WebSocketOPCode::pong:
-                $this->{'Pong' . $Client->ClientIP . $Client->ClientPort} = $Frame->Payload;
-                $this->{'WaitForPong' . $Client->ClientIP . $Client->ClientPort} = true;
-                $JSON['DataID'] = '{8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}';
-                $JSON['Buffer'] = utf8_encode($Frame->Payload);
-                $JSON['ClientIP'] = $Client->ClientIP;
-                $JSON['ClientPort'] = $Client->ClientPort;
-                $JSON['FrameTyp'] = WebSocketOPCode::pong;
-                $Data = json_encode($JSON);
-                $this->SendDataToChildren($Data);
-                return;
-        }
-
-        if ($Frame->Fin) {
-            $this->SendDataToChilds($Data, $Client); // RAW Childs
-        } else {
-            $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} = $Data;
-        }
-    }
-
-    /**
-     * Setzt den Intervall des Timer auf den nächsten Timeout eines Client.
-     */
-    private function SetNextTimer()
-    {
-        $this->SetTimerInterval('KeepAlivePing', 0);
-        $Clients = $this->Multi_Clients;
-        $Client = $Clients->GetNextTimeout($this->PingInterval + 1);
-        $this->SendDebug('NextTimeout', $Client, 0);
-        if ($Client === false) {
-            $next = 0;
-        } else {
-            $next = $Client->Timestamp - time();
-            if ($next == 0) {
-                $next = 0.001;
-            }
-            if ($next < 0) {
-                $next = 0;
+            if ($Remove) {
+                $this->CloseSocket($Client);
+                $this->FinishClient($Client, $ChildPackets);
+                $Clients->Remove($Client->IP, $Client->Port);
             }
         }
-        $this->SendDebug('TIMER NEXT', $next, 0);
-        $this->SetTimerInterval('KeepAlivePing', $next * 1000);
-    }
-
-    /**
-     * Sendet einen Pong an einen Client.
-     *
-     * @param Websocket_Client $Client  Der Client an welchen das Pong versendet wird.
-     * @param string           $Payload Der Payloaf des Pong.
-     */
-    private function SendPong(Websocket_Client $Client, ?string $Payload = null)
-    {
-        $this->Send($Payload, WebSocketOPCode::pong, $Client);
-    }
-
-    /**
-     * Sendet ein Connection Close an alle Clients.
-     */
-    private function DisconnectAllClients()
-    {
-        $this->SetTimerInterval('KeepAlivePing', 0);
-        $Clients = $this->Multi_Clients;
-        foreach ($Clients->GetClients() as $Client) {
-            $this->SendDisconnect($Client);
-        }
-        $this->Multi_Clients = new WebSocket_ClientList();
-    }
-
-    /**
-     * Sendet einen Close an einen Client und löscht alle Buffer dieses Clients.
-     *
-     * @param Websocket_Client $Client Der Client an welchen das Close gesendet wird.
-     *
-     * @return bool True bei Erfolg, sonst false.
-     */
-    private function SendDisconnect(Websocket_Client $Client)
-    {
-        $ret = false;
-        if ($Client->State == WebSocketState::CloseReceived) {
-            $ret = true;
-            $this->SendDebug('Send', 'Answer Client stream close !', 0);
-            $this->Send('', WebSocketOPCode::close, $Client);
-        }
-        if ($Client->State == WebSocketState::Connected) {
-            $this->SendDebug('Send', 'Server send stream close !', 0);
-            $Clients = $this->Multi_Clients;
-            $Client->State = WebSocketState::CloseSend;
-            $Clients->Update($Client);
-            $this->Multi_Clients = $Clients;
-            $this->Send('', WebSocketOPCode::close, $Client);
-            $ret = $this->WaitForClose($Client);
-            $this->CloseConnection($Client);
-        }
-        $this->RemoveOneClient($Client);
-
-        return $ret;
-    }
-
-    private function RemoveOneClient(Websocket_Client $Client)
-    {
-        $this->ClearClientBuffer($Client);
-        $Clients = $this->Multi_Clients;
-        $Clients->Remove($Client);
         $this->Multi_Clients = $Clients;
+        $this->UnlockClients();
+        $this->SendToChildren($ChildPackets);
         $this->SetNextTimer();
     }
 
     /**
-     * Leert die ClientListe und alle entsprechenden Buffer der Clients.
+     * Stellt den Timer auf die nächste fällige Aktion (Ping, Pong-Timeout, Close-Timeout, Handshake-Timeout).
      */
-    private function RemoveAllClients()
+    private function SetNextTimer(): void
     {
-        $Clients = $this->Multi_Clients;
-        foreach ($Clients->GetClients() as $Client) {
-            $this->ClearClientBuffer($Client);
-        }
-        $this->Multi_Clients = new WebSocket_ClientList();
-    }
-
-    /**
-     * Leert die entsprechenden Buffer eines Clients.
-     *
-     * @param Websocket_Client $Client Der zu löschende Client.
-     */
-    private function ClearClientBuffer(Websocket_Client $Client)
-    {
-        $this->SetBuffer('OpCode' . $Client->ClientIP . $Client->ClientPort, '');
-        $this->SetBuffer('Buffer' . $Client->ClientIP . $Client->ClientPort, '');
-        $this->SetBuffer('Pong' . $Client->ClientIP . $Client->ClientPort, '');
-        $this->SetBuffer('WaitForPong' . $Client->ClientIP . $Client->ClientPort, '');
-        $this->SetBuffer('WaitForClose' . $Client->ClientIP . $Client->ClientPort, '');
-        $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = '';
-        $this->SetBuffer('BufferListe_Multi_TLS_' . $Client->ClientIP . $Client->ClientPort, '');
-    }
-
-    /**
-     * Wartet auf eine Handshake-Antwort.
-     *
-     * @param Websocket_Client $Client
-     *
-     * @return string|bool Der Payload des Pong, oder im Fehlerfall false.
-     */
-    private function WaitForPong(Websocket_Client $Client)
-    {
-        for ($i = 0; $i < 500; $i++) {
-            if ($this->{'WaitForPong' . $Client->ClientIP . $Client->ClientPort} === true) {
-                $Payload = $this->{'Pong' . $Client->ClientIP . $Client->ClientPort};
-                $this->{'Pong' . $Client->ClientIP . $Client->ClientPort} = '';
-                $this->{'WaitForPong' . $Client->ClientIP . $Client->ClientPort} = false;
-                return $Payload;
-            }
-            IPS_Sleep(5);
-        }
-        return false;
-    }
-
-    /**
-     * Wartet auf eine Close-Antwort eines Clients.
-     *
-     * @param Websocket_Client $Client
-     *
-     * @return bool True bei Erfolg, sonst false.
-     */
-    private function WaitForClose(Websocket_Client $Client)
-    {
-        for ($i = 0; $i < 500; $i++) {
-            if ($this->{'WaitForClose' . $Client->ClientIP . $Client->ClientPort} === true) {
-                $this->{'WaitForClose' . $Client->ClientIP . $Client->ClientPort} = false;
-                return true;
-            }
-            IPS_Sleep(5);
-        }
-        return false;
-    }
-
-    /**
-     * Versendet RawData mit OpCode an den IO.
-     *
-     * @param string           $RawData Das zu sende Payload
-     * @param WebSocketOPCode  $OPCode  Der zu benutzende OPCode
-     * @param Websocket_Client $Client  Der Client an welchen die Daten gesendet werden sollen.
-     * @param bool             $Fin     True wenn Ende von Payload erreicht.
-     */
-    private function Send(string $RawData, int $OPCode, Websocket_Client $Client, $Fin = true)
-    {
-        $WSFrame = new WebSocketFrame($OPCode, $RawData);
-        $WSFrame->Fin = $Fin;
-        $Frame = $WSFrame->ToFrame();
-        $this->SendDebug('Send', $WSFrame, 0);
-        $SendData = $this->MakeJSON($Client, $Frame);
-        if ($SendData) {
-            $this->SendDataToParent($SendData);
-        }
-    }
-
-    /**
-     * Sendet die Rohdaten an die Childs.
-     *
-     * @param string           $RawData Die Nutzdaten.
-     * @param Websocket_Client $Client  Der Client von welchem die Daten empfangen wurden.
-     */
-    private function SendDataToChilds(string $RawData, Websocket_Client $Client)
-    {
-        $JSON['DataID'] = '{7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}'; //ServerSocket Receive
-        $JSON['Buffer'] = utf8_encode($RawData);
-        $JSON['ClientIP'] = $Client->ClientIP;
-        $JSON['ClientPort'] = $Client->ClientPort;
-        $JSON['Type'] = 0; // Data
-        if ($Client->State == WebSocketState::Connected) {
-            $JSON['Type'] = 1; // Connected
-        }
-        if ($Client->State == WebSocketState::CloseReceived) {
-            $JSON['Type'] = 2; // Disconnected
-        }
-        $Data = json_encode($JSON);
-        $this->SendDataToChildren($Data);
-        $JSON['DataID'] = '{8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}';
-        $JSON['FrameTyp'] = $this->{'OpCode' . $Client->ClientIP . $Client->ClientPort};
-        if ($Client->State == WebSocketState::HandshakeReceived) {
-            $JSON['FrameTyp'] = WebSocketOPCode::continuation; // Connected
-        }
-        if ($Client->State == WebSocketState::CloseReceived) {
-            $JSON['FrameTyp'] = WebSocketOPCode::close; // Disconnected
-        }
-        $Data = json_encode($JSON);
-        $this->SendDataToChildren($Data);
-    }
-
-    private function SplitTLSFrames(string &$Payload)
-    {
-        $Frames = [];
-        while (strlen($Payload) > 0) {
-            $len = unpack('n', substr($Payload, 3, 2))[1] + 5;
-            if (strlen($Payload) >= $len) {
-                $this->SendDebug('Receive TLS Frame', substr($Payload, 0, $len), 0);
-                $Frames[] = substr($Payload, 0, $len);
-                $Payload = substr($Payload, $len);
-            } else {
-                break;
+        $Interval = $this->ReadPropertyInteger(Property::Interval);
+        $Next = null;
+        foreach ($this->Multi_Clients->GetAll() as $Client) {
+            $Due = match ($Client->State) {
+                State::Init      => $Client->LastActivity + Limits::HandshakeTimeout,
+                State::CloseSent => $Client->CloseSent + Limits::CloseTimeout,
+                State::Connected => ($Interval < Limits::MinInterval) ? null : (($Client->PingSent > 0) ? $Client->PingSent + Limits::PongTimeout : $Client->LastActivity + $Interval),
+                default          => null
+            };
+            if (($Due !== null) && (($Next === null) || ($Due < $Next))) {
+                $Next = $Due;
             }
         }
-        return $Frames;
-    }
-
-    private function ProcessIncomingData(Websocket_Client &$Client, string $Payload)
-    {
-        $this->SendDebug('Receive ' . $Client->ClientIP . ':' . $Client->ClientPort, $Payload, 0);
-        if ($Client->State == WebSocketState::init) { //new
-            if ($this->UseTLS && ((ord($Payload[0]) >= 0x14) && (ord($Payload[0]) <= 0x18) && (ord($Payload[1]) == 0x03))) { //valid header wenn TLS is active
-                $Client->State = WebSocketState::TLSisReceived;
-                $Client->UseTLS = true;
-                $this->{'BufferTLS' . $Client->ClientIP . $Client->ClientPort} = '';
-                $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} = '';
-                // TLS Config
-                $TLSconfig = \PTLS\TLSContext::getServerConfig([
-                    'key_pair_files' => [
-                        'cert' => [$this->CertData],
-                        'key'  => [$this->KeyData, $this->KeyPassword]
-                    ]
-                ]);
-                $this->SendDebug('NEW TLSContex', '', 0);
-                //$this->lock($Client->ClientIP . $Client->ClientPort);
-                $this->lock($Client->ClientIP . $Client->ClientPort);
-                $TLS = \PTLS\TLSContext::createTLS($TLSconfig);
-            }
-            if ($this->UsePlain && (preg_match("/^GET ?([^?#]*) HTTP\/1.1\r\n/", $Payload, $match))) { //valid header wenn Plain is active
-                $Client->State = WebSocketState::HandshakeReceived;
-                $Client->UseTLS = false;
-                $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} = '';
-            }
-        } else {
-            if ($Client->UseTLS) {
-                $this->SendDebug('OLD TLSContex', '', 0);
-                $this->lock($Client->ClientIP . $Client->ClientPort);
-                $TLS = $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort};
-            }
-        }
-        if ($Client->UseTLS) {
-            $Payload = $this->{'BufferTLS' . $Client->ClientIP . $Client->ClientPort} .= $Payload;
-            if ((ord($Payload[0]) >= 0x14) && (ord($Payload[0]) <= 0x18) && (ord($Payload[1]) == 0x03)) {
-                $TLSFrames = $this->SplitTLSFrames($Payload);
-                $this->{'BufferTLS' . $Client->ClientIP . $Client->ClientPort} = $Payload;
-                $Payload = '';
-
-                foreach ($TLSFrames as $TLSFrame) {
-                    $this->SendDebug('TLS Frame', $TLSFrame, 0);
-                    if ($Client->State != WebSocketState::TLSisReceived) {
-                        $TLS->encode($TLSFrame);
-                        $Payload .= $TLS->input();
-                        continue;
-                    }
-                    if ($Client->State == WebSocketState::TLSisReceived) {
-                        try {
-                            $TLS->encode($TLSFrame);
-                        } catch (\PTLS\Exceptions\TLSAlertException $e) {
-                            if (strlen($out = $e->decode())) {
-                                $this->SendDebug('Send TLS Handshake error', $out, 0);
-                                $SendData = $this->MakeJSON($Client, $out, false);
-                                if ($SendData) {
-                                    $this->SendDataToParent($SendData);
-                                }
-                            }
-                            $this->SendDebug('Send TLS Handshake error', $e->getMessage(), 0);
-                            trigger_error($e->getMessage(), E_USER_NOTICE);
-                            $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = '';
-                            $this->unlock($Client->ClientIP . $Client->ClientPort);
-                            $this->CloseConnection($Client);
-                            return;
-                        } catch (\PTLS\Exceptions\TLSException $e) {
-                            $this->SendDebug('Send TLS Handshake error', $e->getMessage(), 0);
-                            trigger_error($e->getMessage(), E_USER_NOTICE);
-                            $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = '';
-                            $this->unlock($Client->ClientIP . $Client->ClientPort);
-                            $this->CloseConnection($Client);
-                            return;
-                        }
-
-                        try {
-                            $out = $TLS->decode();
-                        } catch (\PTLS\Exceptions\TLSException $e) {
-                            trigger_error($e->getMessage(), E_USER_NOTICE);
-                            $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = '';
-                            $this->unlock($Client->ClientIP . $Client->ClientPort);
-                            $this->CloseConnection($Client);
-                            return;
-                        }
-                        if (strlen($out)) {
-                            $this->SendDebug('Send TLS Handshake', $out, 0);
-                            $SendData = $this->MakeJSON($Client, $out, false);
-                            if ($SendData) {
-                                $this->SendDataToParent($SendData);
-                            }
-                        }
-                        if ($TLS->isHandshaked()) {
-                            $Client->State = WebSocketState::HandshakeReceived;
-                            $this->SendDebug('TLS ProtocolVersion', $TLS->getDebug()->getProtocolVersion(), 0);
-                            $UsingCipherSuite = explode("\n", $TLS->getDebug()->getUsingCipherSuite());
-                            unset($UsingCipherSuite[0]);
-                            foreach ($UsingCipherSuite as $Line) {
-                                $this->SendDebug(trim(substr($Line, 0, 14)), trim(substr($Line, 15)), 0);
-                            }
-                        }
-                    }
-                }
-                $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = $TLS;
-                $this->unlock($Client->ClientIP . $Client->ClientPort);
-            } else { // Anfang (inkl. Buffer) paßt nicht
-                $this->{'BufferTLS' . $Client->ClientIP . $Client->ClientPort} = '';
-                $this->{'Multi_TLS_' . $Client->ClientIP . $Client->ClientPort} = '';
-                $this->unlock($Client->ClientIP . $Client->ClientPort);
-                $this->CloseConnection($Client);
-                return; // nix sichern
-            }
-        }
-
-        if (strlen($Payload) == 0) {
+        if ($Next === null) {
+            $this->SetTimerInterval(Timer::KeepAlive, 0);
             return;
         }
+        $this->SetTimerInterval(Timer::KeepAlive, max(1, $Next - time()) * 1000);
+    }
 
-        if ($Client->State == WebSocketState::HandshakeReceived) {
-            $NewData = $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} . $Payload;
-            $CheckData = $this->ReceiveHandshake($NewData);
-            if ($CheckData === true) { // Daten komplett und heil.
-                $this->SendHandshake(HTTP_ERROR_CODES::Web_Socket_Protocol_Handshake, $NewData, $Client); //Handshake senden
-                $this->SendDebug('SUCCESSFULLY CONNECT', $Client, 0);
-                $this->SendDataToChilds('', $Client);
-                $Client->State = WebSocketState::Connected; // jetzt verbunden
-                $Client->Timestamp = time() + $this->ReadPropertyInteger('Interval');
-            } elseif ($CheckData === false) { // Daten nicht komplett, buffern.
-                $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} = $CheckData;
-            } else { // Daten komplett, aber defekt.
-                $this->SendHandshake($CheckData, $NewData, $Client);
-                $this->CloseConnection($Client);
-            }
-        } elseif ($Client->State == WebSocketState::Connected) { // bekannt und verbunden
-            $NewData = $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} . $Payload;
-            $this->SendDebug('ReceivePacket ' . $Client->ClientIP . $Client->ClientPort, $NewData, 1);
-            while (true) {
-                if (strlen($NewData) < 2) {
-                    break;
+    /**
+     * Setzt den Client auf Closed und meldet den Childs die Trennung, falls er verbunden war.
+     */
+    private function FinishClient(Client $Client, array &$ChildPackets): void
+    {
+        if (($Client->State === State::Connected) || ($Client->State === State::CloseSent)) {
+            $ChildPackets = array_merge($ChildPackets, $this->BuildDisconnectedPackets($Client));
+        }
+        $Client->State = State::Closed;
+    }
+
+    /**
+     * Sendet Close an alle Clients und trennt sie.
+     */
+    private function CloseAllClients(int $Code): void
+    {
+        $ChildPackets = [];
+        $this->LockClients();
+        $Clients = $this->Multi_Clients;
+        if ($Clients instanceof ClientList) {
+            foreach ($Clients->GetAll() as $Client) {
+                if ($Client->State === State::Connected) {
+                    $this->SendFrame($Client, new Frame(OpCode::Close, Frame::ClosePayload($Code)));
                 }
-                $Frame = new WebSocketFrame($NewData);
-                if ($NewData == $Frame->Tail) {
-                    break;
-                }
-                $NewData = $Frame->Tail;
-                $Frame->Tail = null;
-                $this->DecodeFrame($Frame, $Client);
-                $Client->Timestamp = time() + $this->ReadPropertyInteger('Interval');
+                $this->CloseSocket($Client);
+                $this->FinishClient($Client, $ChildPackets);
             }
-            $this->{'Buffer' . $Client->ClientIP . $Client->ClientPort} = $NewData;
-        } elseif ($Client->State == WebSocketState::CloseSend) {
-            $this->SendDebug('Receive', 'client answer server stream close !', 0);
-            $this->{'WaitForClose' . $Client->ClientIP . $Client->ClientPort} = true;
+        }
+        $this->Multi_Clients = new ClientList();
+        $this->UnlockClients();
+        $this->SetTimerInterval(Timer::KeepAlive, 0);
+        $this->SendToChildren($ChildPackets);
+    }
+
+    /**
+     * Verwirft alle Clients ohne zu senden (Parent nicht mehr aktiv).
+     */
+    private function DropAllClients(): void
+    {
+        $ChildPackets = [];
+        $this->LockClients();
+        $Clients = $this->Multi_Clients;
+        if ($Clients instanceof ClientList) {
+            foreach ($Clients->GetAll() as $Client) {
+                $this->FinishClient($Client, $ChildPackets);
+            }
+        }
+        $this->Multi_Clients = new ClientList();
+        $this->UnlockClients();
+        $this->SetTimerInterval(Timer::KeepAlive, 0);
+        $this->SendToChildren($ChildPackets);
+    }
+
+    /**
+     * Setzt die Semaphore für die Client-Liste.
+     */
+    private function LockClients(): void
+    {
+        $this->ClientsLocked = $this->lock(Locks::Clients);
+        if (!$this->ClientsLocked) {
+            $this->SendDebug('Lock', 'Client list locked too long, continuing without lock', 0);
         }
     }
 
-    private function CloseConnection(Websocket_Client $Client)
+    /**
+     * Schreibt einen Verbindungs- oder Protokollfehler eines Clients als Fehler ins Log.
+     * Aufbau und Abbau von Verbindungen meldet der Server Socket selbst (Einstellung im Server Socket).
+     *
+     * @param Client $Client  Betroffener Client.
+     * @param string $Message Übersetzte Meldung.
+     */
+    private function LogClientError(Client $Client, string $Message): void
     {
-        $SendSocketClose = $this->MakeJSON($Client, '', false, SocketType::Disconnected);
-        $this->SendDataToParent($SendSocketClose);
+        // Variable Teile stammen vom Client: Steuerzeichen entfernen und Länge begrenzen.
+        $Message = mb_substr((string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $Message), 0, 300);
+        $this->LogMessage('[' . $Client->Name() . '] ' . $Message, KL_ERROR);
+    }
+
+    /**
+     * Gibt die Semaphore für die Client-Liste frei, wenn sie gesetzt wurde.
+     */
+    private function UnlockClients(): void
+    {
+        if ($this->ClientsLocked) {
+            $this->unlock(Locks::Clients);
+            $this->ClientsLocked = false;
+        }
+    }
+
+    /**
+     * Sendet einen Frame an einen Client.
+     */
+    private function SendFrame(Client $Client, Frame $Frame): bool
+    {
+        $this->SendDebug('Send [' . $Client->Name() . '] ' . OpCode::ToString($Frame->OpCode) . ($Frame->Fin ? '' : ' (no FIN)'), $Frame->Payload, ($Frame->OpCode === OpCode::Text) ? 0 : 1);
+        return $this->SendRaw($Client, $Frame->Encode());
+    }
+
+    /**
+     * Sendet Rohdaten über den Server Socket.
+     */
+    private function SendRaw(Client $Client, string $Data): bool
+    {
+        return $this->SendToParent($Client, SocketType::Data, $Data);
+    }
+
+    /**
+     * Trennt die TCP-Verbindung eines Clients.
+     */
+    private function CloseSocket(Client $Client): bool
+    {
+        $this->SendDebug('Close socket [' . $Client->Name() . ']', '', 0);
+        return $this->SendToParent($Client, SocketType::Disconnected, '');
+    }
+
+    /**
+     * Sendet ein Paket an den Server Socket.
+     */
+    private function SendToParent(Client $Client, int $Type, string $Data): bool
+    {
+        if (!$this->HasActiveParent()) {
+            $this->SendDebug('Send [' . $Client->Name() . ']', 'Server Socket not active', 0);
+            return false;
+        }
+        $this->SendDataToParent(json_encode([
+            'DataID'     => DataID::SocketTX,
+            'Type'       => $Type,
+            'Buffer'     => bin2hex($Data),
+            'ClientIP'   => $Client->IP,
+            'ClientPort' => $Client->Port
+        ]));
+        return true;
+    }
+
+    /**
+     * Ermittelt, über welche Schnittstellen an die Childs gesendet wird.
+     *
+     * Ein Child, das mehrere Schnittstellen kennt (z.B. Register Variable: Socket und Einfach),
+     * erhielte jedes Paket sonst mehrfach. Darum zuerst die Schnittstellen der Childs aufnehmen,
+     * die nur eine kennen, danach für jedes noch nicht versorgte Child dessen beste Schnittstelle
+     * (WebSocket vor Socket vor Einfach).
+     */
+    private function UpdateChildInterfaces(): void
+    {
+        $Priority = [DataID::WebSocketRX, DataID::SocketRX, DataID::SimpleRX];
+        $Children = [];
+        foreach (IPS_GetInstanceList() as $InstanceID) {
+            $Instance = IPS_GetInstance($InstanceID);
+            if ($Instance['ConnectionID'] !== $this->InstanceID) {
+                continue;
+            }
+            $Implemented = IPS_GetModule($Instance['ModuleInfo']['ModuleID'])['Implemented'];
+            $Children[$InstanceID] = array_values(array_intersect($Priority, $Implemented));
+        }
+        $Selected = [];
+        foreach ($Children as $Supported) {
+            if (count($Supported) === 1) {
+                $Selected[$Supported[0]] = true;
+            }
+        }
+        foreach ($Children as $Supported) {
+            if ((count($Supported) > 0) && (count(array_intersect($Supported, array_keys($Selected))) === 0)) {
+                $Selected[$Supported[0]] = true;
+            }
+        }
+        $this->ChildInterfaces = array_keys($Selected);
+        $this->SendDebug('Child interfaces', implode(', ', array_keys($Selected)), 0);
+    }
+
+    /**
+     * Sendet Pakete an die Childs.
+     *
+     * @param array $Packets Liste von Paketen als Array.
+     */
+    private function SendToChildren(array $Packets): void
+    {
+        $Interfaces = $this->ChildInterfaces;
+        foreach ($Packets as $Packet) {
+            if (!in_array($Packet['DataID'], $Interfaces, true)) {
+                continue;
+            }
+            $this->SendDataToChildren(json_encode($Packet, JSON_UNESCAPED_SLASHES));
+        }
+    }
+
+    /**
+     * Pakete für einen neu verbundenen Client.
+     */
+    private function BuildConnectedPackets(Client $Client): array
+    {
+        return [
+            $this->BuildSocketPacket($Client, SocketType::Connected, ''),
+            $this->BuildWebSocketPacket($Client, SocketType::Connected, OpCode::Continuation, '')
+        ];
+    }
+
+    /**
+     * Pakete für einen getrennten Client.
+     */
+    private function BuildDisconnectedPackets(Client $Client): array
+    {
+        return [
+            $this->BuildSocketPacket($Client, SocketType::Disconnected, ''),
+            $this->BuildWebSocketPacket($Client, SocketType::Disconnected, OpCode::Close, '')
+        ];
+    }
+
+    /**
+     * Paket Erweitert (Socket) RX, kompatibel zum Server Socket.
+     */
+    private function BuildSocketPacket(Client $Client, int $Type, string $Data): array
+    {
+        return [
+            'DataID'     => DataID::SocketRX,
+            'Type'       => $Type,
+            'Buffer'     => bin2hex($Data),
+            'ClientIP'   => $Client->IP,
+            'ClientPort' => $Client->Port
+        ];
+    }
+
+    /**
+     * Paket WebSocket RX mit FrameTyp.
+     */
+    private function BuildWebSocketPacket(Client $Client, int $Type, int $OpCode, string $Data): array
+    {
+        return [
+            'DataID'     => DataID::WebSocketRX,
+            'Type'       => $Type,
+            'FrameTyp'   => $OpCode,
+            'Buffer'     => bin2hex($Data),
+            'ClientIP'   => $Client->IP,
+            'ClientPort' => $Client->Port,
+            'URI'        => $Client->URI
+        ];
+    }
+
+    /**
+     * Zeilen für die Liste der Verbindungen im Formular.
+     */
+    private function GetClientRows(): array
+    {
+        $Rows = [];
+        foreach ($this->GetClients() as $Client) {
+            $Rows[] = [
+                'IP'           => $Client['IP'],
+                'Port'         => $Client['Port'],
+                'State'        => $this->Translate($Client['State']),
+                'Since'        => ($Client['ConnectedSince'] > 0) ? date('d.m.Y H:i:s', $Client['ConnectedSince']) : '',
+                'LastActivity' => ($Client['LastActivity'] > 0) ? date('d.m.Y H:i:s', $Client['LastActivity']) : '',
+                'URI'          => $Client['URI'],
+                'Protocol'     => $Client['Protocol']
+            ];
+        }
+        return $Rows;
+    }
+
+    /**
+     * Zusammenfassung: Port des Server Socket und URI.
+     */
+    private function BuildSummary(): string
+    {
+        $Port = '';
+        if ($this->ParentID > 0) {
+            $Config = json_decode(IPS_GetConfiguration($this->ParentID), true);
+            $Port = (string) ($Config['Port'] ?? '');
+        }
+        return ':' . $Port . $this->NormalizePath($this->ReadPropertyString(Property::URI));
     }
 }

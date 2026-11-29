@@ -1,8 +1,11 @@
 {
     "translations": {
         "de": {
-            "Client IP:": "Client IP:",
-            "This module is free for non-commercial use,\r\nDonations in support of the author are accepted here:": "Dieses Modul ist für die nicht kommerzielle Nutzung kostenlos,\r\nSchenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+            "IP address of the client": "IP-Adresse des Clients",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:",
+            "No valid IP address entered": "Keine gültige IP-Adresse eingetragen",
+            "Client not connected": "Client nicht verbunden",
+            "Invalid Ident: %s": "Ungültiger Ident: %s"
         }
     }
 }

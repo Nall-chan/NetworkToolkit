@@ -1,0 +1,15 @@
+{
+    "id": "{5E2D9A41-7B3C-4C8E-A1F6-0D9B2E7C4A35}",
+    "name": "SimpleChild",
+    "type": 3,
+    "vendor": "",
+    "aliases": [],
+    "parentRequirements": [
+        "{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{018EF6B5-AB94-40C6-AA53-46943E824ACF}"
+    ],
+    "prefix": "TSIMPLE"
+}

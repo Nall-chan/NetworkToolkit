@@ -9,6 +9,7 @@
     ],
     "childRequirements": [
         "{7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}",
+        "{018EF6B5-AB94-40C6-AA53-46943E824ACF}",
         "{8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}"
     ],
     "implemented": [

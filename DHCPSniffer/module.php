@@ -2,51 +2,67 @@
 
 declare(strict_types=1);
 
-include_once __DIR__ . '/../libs/NetworkTraits.php';
+eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
 
 /**
  * DHCPSniffer Klasse implementiert einen Sniffer für DHCP Requests.
- * Erweitert IPSModule.
+ * Erweitert IPSModuleStrict.
  *
- * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2020 Michael Tröger
+ * @author        Michael Tröger <nall4chan@gmail.com>
+ * @copyright     2026 Michael Tröger
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
  *
- * @version       1.2
+ * @version       2.0
  *
  * @example <b>Ohne</b>
+ * @method bool SendDebug(string $Message, mixed $Data, int $Format)
  */
-class DHCPSniffer extends ipsmodule
+class DHCPSniffer extends IPSModuleStrict
 {
-    use DebugHelper; // Erweitert die SendDebug Methode von IPS um Arrays, Objekte und bool.
+    use \DHCPSniffer\DebugHelper;
 
     /**
-     * Interne Funktion des SDK.
+     * Create
+     *
+     * @return void
      */
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
         $this->RegisterPropertyString('Address', '');
         $this->RegisterPropertyInteger('Protocol', 2);
         $this->RegisterPropertyInteger('Action', 0);
-        $instance = IPS_GetInstance($this->InstanceID);
-        if ($instance['ConnectionID'] == 0) {
-            $ids = IPS_GetInstanceListByModuleID('{BAB408E0-0A0F-48C3-B14E-9FB2FA81F66A}');
-            foreach ($ids as $id) {
-                if (IPS_GetObject($id)['ObjectIdent'] == 'DHCPSniffer') {
-                    IPS_ConnectInstance($this->InstanceID, $id);
-                    return;
-                }
-            }
-            $this->RequireParent('{BAB408E0-0A0F-48C3-B14E-9FB2FA81F66A}');
-            IPS_SetIdent(IPS_GetInstance($this->InstanceID)['ConnectionID'], 'DHCPSniffer');
-        }
     }
 
     /**
-     * Interne Funktion des SDK.
+     * GetCompatibleParents
+     *
+     * @return string
      */
-    public function ApplyChanges()
+    public function GetCompatibleParents(): string
+    {
+        return
+        '{
+            "type" : "require",
+            "modules": [
+                {
+                    "moduleID" : "{82347F20-F541-41E1-AC5B-A636FD3AE2D8}",
+                    "configuration" : {
+                        "BindPort" : 67,
+                        "EnableBroadcast" : true,
+                        "EnableReuseAddress" : true
+                    }
+                }
+            ]
+        }';
+    }
+
+    /**
+     * ApplyChanges
+     *
+     * @return void
+     */
+    public function ApplyChanges(): void
     {
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
 
@@ -57,26 +73,17 @@ class DHCPSniffer extends ipsmodule
             $Mac = 'FFFFFFFFFFFF';
         }
         $Mac = str_replace([' ', ':', '-'], ['', '', ''], $Mac);
-        $Mac = hex2bin($Mac);
-
-        if (strlen($Mac) != 6) {
+        if (strlen($Mac) != 12) {
             $Mac = 'FFFFFFFFFFFF';
             $this->SetStatus(IS_EBASE + 1);
         } else {
             $this->SetStatus(IS_ACTIVE);
         }
-
-        $MacJSONencoded = [];
-        for ($index = 0; $index < 6; $index++) {
-            $MacJSONencoded[$index] = substr(json_encode(utf8_encode($Mac[$index]), JSON_UNESCAPED_UNICODE), 1, -1);
-            if (strlen($MacJSONencoded[$index]) == 6) {
-                $MacJSONencoded[$index] = '\\u' . substr(strtoupper($MacJSONencoded[$index]), 2);
-            }
-        }
-        $MacMatch = preg_quote(implode('', $MacJSONencoded), '\\');
-        $Filter = '.*\\\\u0001\\\\u0001\\\\u0006' . '.*' . $MacMatch . '.*'; // Alles
+        $Mac = strtoupper($Mac);
+        $Filter = '.*"Buffer":"010106' . '.*' . $Mac . '.*';
 
         $this->SendDebug('FILTER', $Filter, 0);
+
         $this->SetReceiveDataFilter($Filter);
 
         switch ($this->ReadPropertyInteger('Action')) {
@@ -126,43 +133,34 @@ class DHCPSniffer extends ipsmodule
     }
 
     /**
-     * Interne Funktion des SDK.
+     * MessageSink
+     *
+     * @param  int $TimeStamp
+     * @param  int $SenderID
+     * @param  int $Message
+     * @param  array $Data
+     * @return void
      */
-    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
     {
         switch ($Message) {
-            case IPS_KERNELSTARTED: // Nach dem IPS-Start
-                $this->KernelReady(); // Sagt alles.
+            case IPS_KERNELSTARTED:
+                $this->KernelReady();
                 break;
         }
     }
 
     /**
-     * Interne Funktion des SDK.
-     * Wird von der Console aufgerufen, wenn 'unser' IO-Parent geöffnet wird.
-     * Außerdem nutzen wir sie in Applychanges, da wir dort die Daten zum konfigurieren nutzen.
-     */
-    public function GetConfigurationForParent()
-    {
-        $Config['Port'] = 68;
-        $Config['MulticastIP'] = '224.0.0.50';
-        $Config['BindPort'] = 67;
-        $Config['EnableBroadcast'] = true;
-        $Config['EnableReuseAddress'] = true;
-        $Config['EnableLoopback'] = false;
-        return json_encode($Config);
-    }
-
-    /**
-     * Empfängt Daten vom Parent.
+     * ReceiveData
      *
-     * @param string $JSONString Das empfangene JSON-kodierte Objekt vom Parent.
+     * @param  string $JSONString
+     * @return string
      */
-    public function ReceiveData($JSONString)
+    public function ReceiveData(string $JSONString): string
     {
-        $Data = utf8_decode(json_decode($JSONString)->Buffer);
+        $this->SendDebug('Data', $JSONString, 0);
+        $Data = hex2bin(json_decode($JSONString, true)['Buffer']);
         $this->SendDebug('Data', $Data, 1);
-        $this->LogMessage(bin2hex($Data), KL_MESSAGE);
         $isDHCP = (substr($Data, 236, 4) === chr(0x63) . chr(0x82) . chr(0x53) . chr(0x63));
         $isDHCPRequest = (substr($Data, 236, 7) === chr(0x63) . chr(0x82) . chr(0x53) . chr(0x63) . chr(0x35) . chr(0x01) . chr(0x03));
         $this->SendDebug('isDHCP', $isDHCP, 0);
@@ -186,20 +184,25 @@ class DHCPSniffer extends ipsmodule
                 }
                 break;
         }
+        return '';
     }
 
     /**
-     * Wird ausgeführt wenn der Kernel hochgefahren wurde.
+     * KernelReady
+     *
+     * @return void
      */
-    protected function KernelReady()
+    protected function KernelReady(): void
     {
         $this->ApplyChanges();
     }
 
     /**
-     * Beschreibt die Statusvariable.
+     * SendEvent
+     *
+     * @return void
      */
-    protected function SendEvent()
+    protected function SendEvent(): void
     {
         $this->SendDebug('FIRE', 'EVENT', 0);
         switch ($this->ReadPropertyInteger('Action')) {
@@ -208,7 +211,7 @@ class DHCPSniffer extends ipsmodule
                 break;
             case 1: // IMPULSE
                 $this->SetValue('IMPULSE', true);
-                IPS_Sleep(1);
+                usleep(1000);
                 $this->SetValue('IMPULSE', false);
                 break;
             case 2: // Toggle

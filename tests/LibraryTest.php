@@ -22,10 +22,6 @@ class LibraryTest extends TestCaseSymconValidation
     {
         $this->validateModule(__DIR__ . '/../HookReverseProxy');
     }
-    public function testValidateWebSocketClient(): void
-    {
-        $this->validateModule(__DIR__ . '/../WebSocketClient');
-    }
     public function testValidateWebSocketServer(): void
     {
         $this->validateModule(__DIR__ . '/../WebSocketServer');

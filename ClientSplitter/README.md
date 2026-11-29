@@ -1,90 +1,118 @@
-# ClientSplitter (Network)
+[![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](../README.md#2-changelog)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#10-lizenz)
+[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
+[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)
 
-Implementierung eines Splitters für ServerSocket und WebSocket-Server.  
+# Client Splitter <!-- omit in toc -->
 
-## Dokumentation
+Trennt die Daten eines einzelnen Clients (IP-Adresse) aus einem Server Socket oder WebSocket Server heraus.
 
-**Inhaltsverzeichnis**
+## Inhaltsverzeichnis <!-- omit in toc -->
 
-- [ClientSplitter (Network)](#clientsplitter-network)
-  - [Dokumentation](#dokumentation)
-  - [1. Funktionsumfang](#1-funktionsumfang)
-  - [2. Voraussetzungen](#2-voraussetzungen)
-  - [3. Installation](#3-installation)
-  - [4. Hinweise zur Verwendung](#4-hinweise-zur-verwendung)
-  - [5. Einrichten eines Client-Splitter in IPS](#5-einrichten-eines-client-splitter-in-ips)
-  - [6. PHP-Befehlsreferenz](#6-php-befehlsreferenz)
-  - [7. Parameter / Modul-Infos](#7-parameter--modul-infos)
-  - [8. Datenaustausch](#8-datenaustausch)
-  - [9. Anhang](#9-anhang)
-  - [10. Lizenz](#10-lizenz)
+- [1. Funktionsumfang](#1-funktionsumfang)
+- [2. Voraussetzungen](#2-voraussetzungen)
+- [3. Software-Installation](#3-software-installation)
+- [4. Einrichten der Instanzen in Symcon](#4-einrichten-der-instanzen-in-symcon)
+  - [Konfigurationsseite](#konfigurationsseite)
+  - [Untergeordnete Instanzen](#untergeordnete-instanzen)
+- [5. Statusvariablen](#5-statusvariablen)
+- [6. Visualisierung](#6-visualisierung)
+- [7. PHP-Befehlsreferenz](#7-php-befehlsreferenz)
+- [8. Aktionen](#8-aktionen)
+- [9. Anhang](#9-anhang)
+  - [1. Changelog](#1-changelog)
+  - [2. Spenden](#2-spenden)
+- [10. Lizenz](#10-lizenz)
 
 ## 1. Funktionsumfang
 
-  Dieses Modul ermöglicht es anhand der IP-Adresse der Clients, die verschiedenen Datenströme von einem ServerSocket oder WebSocket-Server, sauber sortiert an andere Instanzen weiterleitet.  
-  Somit können die Daten pro Client z.B. in einer RegisterVariable weiter verarbeitet werden.  
-  Werden Daten an einen Client versendet, wird auch zielgerichtet nur an den einen Client geantwortet.  
+- Splitter unter einem [Server Socket](https://www.symcon.de/de/service/dokumentation/modulreferenz/io/serversocket/) oder einem [WebSocket Server](../WebSocketServer/README.md) dieser Library.
+- Leitet nur die Daten der eingestellten IP-Adresse an die untergeordneten Instanzen weiter.
+- Antworten der untergeordneten Instanzen gehen nur an diesen Client, an alle seine offenen Verbindungen.
+- Stellt die einfache Schnittstelle bereit, wie sie z.B. die Register Variable oder der JSON Decoder nutzen.
+
+Damit lassen sich die Daten mehrerer Clients, die sich mit demselben Server verbinden, getrennt verarbeiten.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 6.0
+- Symcon ab Version 8.2
+- Ein Server Socket oder ein WebSocket Server
 
-## 3. Installation
+## 3. Software-Installation
 
-   Über das Modul-Control folgende URL hinzufügen.  
-   `git://github.com/Nall-chan/Network.git`  
+Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](../README.md#3-software-installation).
 
-   **Bei kommerzieller Nutzung (z.B. als Errichter oder Integrator) wenden Sie sich bitte an den Autor.**  
+## 4. Einrichten der Instanzen in Symcon
 
-## 4. Hinweise zur Verwendung
+Unter `Instanz hinzufügen` das Modul **Client Splitter** wählen und als übergeordnete Instanz den Server Socket oder WebSocket Server auswählen. Für jeden Client, dessen Daten getrennt verarbeitet werden sollen, wird eine eigene Instanz angelegt.
 
-   Der Client Splitter kann sowohl hinter einem IPS-ServerSocket als auch hinter den WebSocket-Server betrieben werden und trennt Datenströme nach den IP-Adressen der Clients auf.  
-   Der Client Splitter stellt ein Interface für die RegisterVariable sowie andere IPS-Instanzen welche ein serielles Protokoll nutzen bereit.     
-  ![](imgs/daClientSplitter.png)  
-  ![](imgs/phyCS.png)  
+### Konfigurationsseite
 
-## 5. Einrichten eines Client-Splitter in IPS
+![Konfiguration](imgs/config.png)
 
-  Unter Instanz hinzufügen (Splitter) wählen und ein 'Client Splitter' hinzufügen (Haken bei Alle Module anzeigen!).  
-  Der Splitter erwartet in der Konfiguration eine IPv4 Adresse und leitet Daten nur dann an die untergeordneten Instanzen weiter, wenn die IP-Adresse übereinstimmt.  
-  Der trennt also die Datenströme von verschiedenen Clients, welche sich auf den ServerSocket oder den WebSocket verbinden, auf und ermöglicht es die Daten sauber pro Client zu verarbeiten.   
-  ![](imgs/ClientSplitter.png)  
+| Eigenschaft | Name | Typ | Standardwert | Beschreibung |
+| --- | --- | --- | --- | --- |
+| IP-Adresse des Clients | ClientIP | string | | IPv4- oder IPv6-Adresse des Clients, z.B. `192.168.1.20` oder `fd00::20`. Es zählt nur genau diese Adresse. IPv6-Adressen dürfen in eckigen Klammern und in Langform eingetragen werden (`[fd00:0:0:0:0:0:0:20]`), der Splitter bringt sie in die Kurzform, in der Symcon sie meldet. |
 
-## 6. PHP-Befehlsreferenz
+Beispiel per PHP:
 
- (Keine PHP Funktionen)
+```php
+IPS_SetProperty(12345, 'ClientIP', '192.168.1.20');
+IPS_ApplyChanges(12345);
+```
 
-## 7. Parameter / Modul-Infos
+Statuscodes:
 
-GUID des Modules (z.B. wenn Instanz per PHP angelegt werden soll):  
+| Code | Bedeutung |
+| --- | --- |
+| 102 | Aktiv |
+| 104 | Inaktiv, die übergeordnete Instanz ist nicht aktiv |
+| 201 | Keine gültige IP-Adresse eingetragen |
 
-|     Instanz     |                  GUID                  |
-| :-------------: | :------------------------------------: |
-| Client Splitter | {7A107D38-75ED-47CB-83F9-F41228CAEEFA} |
+Die Zusammenfassung der Instanz zeigt die eingestellte IP-Adresse.
 
-Eigenschaften des 'Client Splitter' für Get/SetProperty-Befehle:  
+### Untergeordnete Instanzen
 
-| Eigenschaft |  Typ   | Standardwert |         Funktion          |
-| :---------: | :----: | :----------: | :-----------------------: |
-|  ClientIP   | string |              | Die IP-Adresse des Client |
+Unter dem Client Splitter arbeiten alle Instanzen, die die einfache Schnittstelle nutzen, z.B. die Register Variable oder der [JSON Decoder](https://www.symcon.de/de/service/dokumentation/modulreferenz/logiken/json-decoder/). Sie erhalten nur die Nachrichten des eingestellten Clients. Die Meldungen `verbunden` und `getrennt` leitet der Splitter nicht weiter.
 
-## 8. Datenaustausch
+Senden die untergeordneten Instanzen Daten (z.B. per `RegVar_SendText`), gehen diese an alle offenen Verbindungen des Clients. Ist der Client nicht verbunden, meldet der Befehl den Fehler `Client nicht verbunden`.
 
-Kompatibel zum Interface Virtual-IO.
+> [!TIP]
+> Hängen am WebSocket Server sowohl eine Register Variable als auch ein JSON Decoder, erhält die Register Variable jede Nachricht doppelt. Den JSON Decoder hinter einen Client Splitter setzen, dann erhält jede Instanz jede Nachricht genau einmal.
+
+## 5. Statusvariablen
+
+Das Modul legt keine Statusvariablen an.
+
+## 6. Visualisierung
+
+Das Modul hat keine Darstellung in der Visualisierung.
+
+## 7. PHP-Befehlsreferenz
+
+Das Modul hat keine eigenen PHP-Befehle.
+
+## 8. Aktionen
+
+**Grundsätzlich können alle bedienbaren Statusvariablen als Ziel einer [`Aktion`](https://www.symcon.de/service/dokumentation/konzepte/automationen/ablaufplaene/aktionen/) mit `Auf Wert schalten` angesteuert werden, so dass hier keine speziellen Aktionen benutzt werden müssen.**
+
+Das Modul hat keine bedienbaren Statusvariablen und keine eigenen Aktionen.
 
 ## 9. Anhang
 
-**Changlog:**  
+### 1. Changelog
 
-Version 1.1:  
+Siehe [Changelog der Library](../README.md#2-changelog).
 
-- In Network-Library integriert
+### 2. Spenden
 
-Version 1.0:  
+Schenkungen als Unterstützung für den Autor werden hier akzeptiert:
 
-- Erstes offizielles Release
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](https://paypal.me/Nall4chan)  
+[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](https://www.amazon.de/hz/wishlist/ls/YU4AI9AQT9F?ref_=wl_share)
 
 ## 10. Lizenz
 
-  IPS-Modul:  
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
+[Custom NC-SA](../LICENSE)

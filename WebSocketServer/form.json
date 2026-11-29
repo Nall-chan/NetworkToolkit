@@ -1,20 +1,6 @@
 {
     "elements": [
         {
-            "type": "Label",
-            "caption": "Caution: Only use TLS with authentication if the port is accessible externally!"
-        },
-        {
-            "name": "Open",
-            "type": "CheckBox",
-            "caption": "Active"
-        },
-        {
-            "name": "Port",
-            "type": "NumberSpinner",
-            "caption": "Port"
-        },
-        {
             "name": "URI",
             "type": "ValidationTextBox",
             "caption": "URI"
@@ -22,107 +8,104 @@
         {
             "name": "Interval",
             "type": "NumberSpinner",
-            "caption": "Timeout"
+            "caption": "Ping interval (0 = off, min. 5)",
+            "suffix": "s",
+            "minimum": 0
         },
         {
-            "type": "Select",
-            "name": "Mode",
-            "caption": "Mode",
-            "options": [
+            "type": "ExpansionPanel",
+            "caption": "Access control",
+            "expanded": true,
+            "items": [
                 {
-                    "caption": "no TLS",
-                    "value": [
-                        {
-                            "name": "TLS",
-                            "value": false
-                        },
-                        {
-                            "name": "Plain",
-                            "value": true
-                        }
-                    ]
+                    "name": "BasisAuth",
+                    "type": "CheckBox",
+                    "caption": "Use HTTP basic authentication"
                 },
                 {
-                    "caption": "both",
-                    "value": [
-                        {
-                            "name": "TLS",
-                            "value": true
-                        },
-                        {
-                            "name": "Plain",
-                            "value": true
-                        }
-                    ]
+                    "name": "Username",
+                    "type": "ValidationTextBox",
+                    "caption": "Username"
                 },
                 {
-                    "caption": "only TLS",
-                    "value": [
-                        {
-                            "name": "TLS",
-                            "value": true
-                        },
-                        {
-                            "name": "Plain",
-                            "value": false
-                        }
-                    ]
+                    "name": "Password",
+                    "type": "PasswordTextBox",
+                    "caption": "Password"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Use authentication only together with TLS in the Server Socket, otherwise the credentials are transferred readable."
+                },
+                {
+                    "name": "Origins",
+                    "type": "ValidationTextBox",
+                    "caption": "Allowed origins (comma separated, empty = all)",
+                    "width": "600px"
+                },
+                {
+                    "name": "Protocols",
+                    "type": "ValidationTextBox",
+                    "caption": "Subprotocols (comma separated, empty = none)",
+                    "width": "600px"
                 }
             ]
-        },
-        {
-            "type": "Label",
-            "caption": "--------------------------------------------------"
-        },
-        {
-            "type": "Label",
-            "caption": "Optional Certificate:"
-        },
-        {
-            "name": "CertFile",
-            "type": "SelectFile",
-            "extensions": ".pem,.crt,.cer",
-            "caption": "Certificate"
-        },
-        {
-            "name": "KeyFile",
-            "type": "SelectFile",
-            "extensions": ".pem,.key",
-            "caption": "Private key"
-        },
-        {
-            "name": "KeyPassword",
-            "type": "PasswordTextBox",
-            "caption": "Passphrase(optional)"
-        },
-        {
-            "type": "Label",
-            "caption": "--------------------------------------------------"
-        },
-        {
-            "type": "Label",
-            "caption": "Optional HTTP Basic-Authentication:"
-        },
-        {
-            "name": "BasisAuth",
-            "type": "CheckBox",
-            "caption": "Active"
-        },
-        {
-            "name": "Username",
-            "type": "ValidationTextBox",
-            "caption": "Username"
-        },
-        {
-            "name": "Password",
-            "type": "PasswordTextBox",
-            "caption": "Password"
         }
     ],
     "actions": [
         {
+            "type": "List",
+            "name": "Clients",
+            "caption": "Connections",
+            "rowCount": 5,
+            "add": false,
+            "delete": false,
+            "columns": [
+                {
+                    "caption": "IP address",
+                    "name": "IP",
+                    "width": "160px"
+                },
+                {
+                    "caption": "Port",
+                    "name": "Port",
+                    "width": "80px"
+                },
+                {
+                    "caption": "State",
+                    "name": "State",
+                    "width": "110px"
+                },
+                {
+                    "caption": "Connected since",
+                    "name": "Since",
+                    "width": "170px"
+                },
+                {
+                    "caption": "Last activity",
+                    "name": "LastActivity",
+                    "width": "170px"
+                },
+                {
+                    "caption": "URI",
+                    "name": "URI",
+                    "width": "200px"
+                },
+                {
+                    "caption": "Subprotocol",
+                    "name": "Protocol",
+                    "width": "auto"
+                }
+            ],
+            "values": []
+        },
+        {
+            "type": "Button",
+            "caption": "Refresh",
+            "onClick": "IPS_RequestAction($id, \"RefreshClients\", true);"
+        },
+        {
             "type": "Label",
-            "caption": "This module is free for non-commercial use,\r\nDonations in support of the author are accepted here:"
+            "caption": "Donations in support of the author are accepted here:"
         },
         {
             "type": "RowLayout",
@@ -144,27 +127,17 @@
         {
             "code": 102,
             "icon": "active",
-            "caption": "Interface open"
+            "caption": "Server Socket active"
         },
         {
             "code": 104,
             "icon": "inactive",
-            "caption": "Interface closed"
-        },
-        {
-            "code": 201,
-            "icon": "error",
-            "caption": "Certificate or key missing or not found"
-        },
-        {
-            "code": 202,
-            "icon": "error",
-            "caption": "Port invalid"
+            "caption": "Server Socket inactive or missing"
         },
         {
             "code": 204,
             "icon": "error",
-            "caption": "Ping interval to small"
+            "caption": "Ping interval too small (min. 5 seconds)"
         }
     ]
 }

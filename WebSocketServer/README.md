@@ -1,230 +1,282 @@
-#  WebSocket-Server (Network)
+[![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](../README.md#2-changelog)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#10-lizenz)
+[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
+[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)
 
-Implementierung eines Server mit Websocket Protokoll in IPS.
+# WebSocket Server <!-- omit in toc -->
 
-## Dokumentation
+Stellt einen WebSocket-Server (RFC 6455) im Datenfluss von Symcon bereit.
 
-**Inhaltsverzeichnis**
+## Inhaltsverzeichnis <!-- omit in toc -->
 
-- [WebSocket-Server (Network)](#websocket-server-network)
-  - [Dokumentation](#dokumentation)
-  - [1. Funktionsumfang](#1-funktionsumfang)
-  - [2. Voraussetzungen](#2-voraussetzungen)
-  - [3. Installation](#3-installation)
-  - [4. Hinweise zur Verwendung](#4-hinweise-zur-verwendung)
-  - [5. Einrichten eines Websocket-Server in IPS](#5-einrichten-eines-websocket-server-in-ips)
-  - [6. PHP-Befehlsreferenz](#6-php-befehlsreferenz)
-  - [7. Parameter / Modul-Infos](#7-parameter--modul-infos)
-  - [8. Datenaustausch](#8-datenaustausch)
-  - [9. Anhang](#9-anhang)
-  - [10. Lizenz](#10-lizenz)
+- [1. Funktionsumfang](#1-funktionsumfang)
+- [2. Voraussetzungen](#2-voraussetzungen)
+- [3. Software-Installation](#3-software-installation)
+- [4. Einrichten der Instanzen in Symcon](#4-einrichten-der-instanzen-in-symcon)
+  - [Konfigurationsseite](#konfigurationsseite)
+  - [Verschlüsselung (wss://)](#verschlüsselung-wss)
+  - [Untergeordnete Instanzen](#untergeordnete-instanzen)
+  - [Schnittstellen für Entwickler](#schnittstellen-für-entwickler)
+- [5. Statusvariablen](#5-statusvariablen)
+- [6. Visualisierung](#6-visualisierung)
+- [7. PHP-Befehlsreferenz](#7-php-befehlsreferenz)
+- [8. Aktionen](#8-aktionen)
+- [9. Anhang](#9-anhang)
+  - [1. Changelog](#1-changelog)
+  - [2. Spenden](#2-spenden)
+- [10. Lizenz](#10-lizenz)
 
 ## 1. Funktionsumfang
 
-  Dieses Modul stellt einen WebSocket-Server in IPS bereit.  
-  Es wird sowohl TLS als auch die Basis-Authentifizierung unterstützt.  
+- WebSocket-Server als Splitter über einem [Server Socket](https://www.symcon.de/de/service/dokumentation/modulreferenz/io/serversocket/).
+- Unverschlüsselt (`ws://`) oder verschlüsselt (`wss://`), die Verschlüsselung übernimmt der Server Socket.
+- Mehrere Clients gleichzeitig, auch mehrere Verbindungen von derselben IP-Adresse.
+- Text- und Binärnachrichten, auch in mehreren Teilen (Fragmente) gesendete Nachrichten.
+- Optionaler Ping, um tote Verbindungen zu erkennen und zu trennen.
+- Optionale HTTP-Basic-Authentifizierung, Liste erlaubter Origins und Subprotokolle.
+- Untergeordnete Instanzen können wie an einem Server Socket angebunden werden. Zusätzlich gibt es eine eigene Schnittstelle mit allen Möglichkeiten des Protokolls.
+- Senden an einzelne oder alle Clients per PHP-Befehl.
+
+Der Server ist kein HTTP-Server. Er beantwortet nur den Verbindungsaufbau (Upgrade) zu WebSocket.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 6.0
+- Symcon ab Version 8.2
 
-## 3. Installation
+## 3. Software-Installation
 
-   Über das Modul-Control folgende URL hinzufügen.  
-   `git://github.com/Nall-chan/Network.git`  
+Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](../README.md#3-software-installation).
 
-   **Bei kommerzieller Nutzung (z.B. als Errichter oder Integrator) wenden Sie sich bitte an den Autor.**  
+## 4. Einrichten der Instanzen in Symcon
 
-   Weitere in diesem Modul enthaltene Librarys:
+Unter `Instanz hinzufügen` ist das Modul **Websocket Server** zu finden. Symcon legt dazu automatisch einen Server Socket als übergeordnete Instanz an.
 
-  **PHP-TLS**  
-  https://github.com/rnaga/PHP-TLS  
-    Copyright (c) 2016 Ryohei Nagatsuka  
+> [!IMPORTANT]
+> Im Server Socket den Port eintragen und die Instanz aktivieren. Ohne aktiven Server Socket bleibt der WebSocket Server im Status `inaktiv`.
 
-  **Pure PHP Elliptic Curve Cryptography Library**  
-  https://github.com/phpecc/phpecc  
+### Konfigurationsseite
 
-  **Assert**  
-  https://github.com/beberlei/assert  
-    Copyright (c) 2011-2013, Benjamin Eberlei, All rights reserved.  
+![Konfiguration](imgs/config.png)
 
-  **AES GCM (Galois Counter Mode) PHP Implementation**  
-  https://github.com/Spomky-Labs/php-aes-gcm  
-    Copyright (c) 2016 Spomky-Labs  
+| Eigenschaft | Name | Typ | Standardwert | Beschreibung |
+| --- | --- | --- | --- | --- |
+| URI | URI | string | `/` | Pfad, unter dem Verbindungen angenommen werden, z.B. `/ws`. Unterpfade werden ebenfalls angenommen (`/ws/kueche`, nicht aber `/wsx`), ein abschließender `/` und ein Query-String (`?token=1`) werden beim Vergleich ignoriert. Andere Pfade werden mit `404` abgelehnt. Den Teil ab der eingestellten URI erhalten untergeordnete Instanzen mit der WebSocket-Schnittstelle im Feld `URI`, siehe [Schnittstellen für Entwickler](#schnittstellen-für-entwickler). |
+| Ping-Intervall (0 = aus, min. 5) | Interval | integer | `0` | Sekunden ohne empfangene Daten, nach denen der Server einen Ping sendet. Antwortet der Client nicht innerhalb von 5 Sekunden, wird die Verbindung getrennt. `0` schaltet den Ping ab, Werte von `1` bis `4` sind ungültig (Status 204). |
+| HTTP-Basic-Authentifizierung verwenden | BasisAuth | boolean | `false` | `true` verlangt Benutzername und Passwort beim Verbindungsaufbau, sonst Antwort `401`. |
+| Benutzername | Username | string | | Benutzername der Basic-Authentifizierung. |
+| Passwort | Password | string | | Passwort der Basic-Authentifizierung. |
+| Erlaubte Origins | Origins | string | | Kommagetrennte Liste, z.B. `https://meine.seite.de, http://192.168.1.10`. Leer = alle. Browser senden den Origin der Seite mit, andere Clients oft keinen; diese werden bei gefüllter Liste abgelehnt (`403`). |
+| Subprotokolle | Protocols | string | | Kommagetrennte Liste der angebotenen Subprotokolle, z.B. `json, chat`. Leer = keine. Ist die Liste gefüllt und fordert der Client nur andere Subprotokolle an, wird die Verbindung abgelehnt (`400`). Clients ohne Subprotokoll werden angenommen. |
 
-## 4. Hinweise zur Verwendung
+> [!IMPORTANT]
+> Die Basic-Authentifizierung nur zusammen mit Verschlüsselung (`wss://`) verwenden. Ohne Verschlüsselung werden Benutzername und Passwort lesbar übertragen.
 
-   Das bereitgestellte Module unterstützt direkt keine Hard-/Software welche WebSocket nutzen.  
-   Es dient nur dazu das Protokoll in IPS einzubinden.  
-   Es sind somit andere Module oder Scripte (mit Register-Variable) notwendig um diese Dienste in IPS abzubilden.  
-   Der Server unterstützt die unverschlüsselte (ws://) als auch die verschlüsselte (wss://) Übertragung mit TLS 1.1 & 1.2.  
-   Ebenfalls wird die Basic-Authentifizierung unterstützt. Die Anmeldendaten können ohne aktiver Verschlüsselung jedoch mitgelesen werden und sind somit nicht 'sicher'.  
-   Bei aktiver Verschlüsselung werden die Zugangsdaten der Basis-Authentifizierung ebenfalls verschlüsselt übertragen.  
-
-   Beim anlegen erzeugt die Instanz einmalig eigene selbst-signierte Zertifikate, welche jederzeit durch eigene ersetzt werden können.  
-   Der Server ist kein vollwertiger HTTP-Server und unterstützt nur den HTTP-Header für den Verbindungsaufbau der WebSocket-Verbindung.  
-   Es wird ein Interface welches dem ServerSocket entspricht bereitgestellt.  
-  ![](imgs/daWebSocketServer1.png)  
-  ![](imgs/phyWSS2.png)  
-   Ebenso wird ein eigenes Interface für den Datenaustausch bereitgestellt, welches alle Möglichkeiten des Protokolls der untergeordneten Instanz zur Verfügung stellt.
-  ![](imgs/daWebSocketServer2.png)  
-  ![](imgs/phyWSS.png)  
-
-## 5. Einrichten eines Websocket-Server in IPS
-
-  Unter Instanz hinzufügen (Splitter) wählen und ein 'Websocket Server' hinzufügen (Haken bei Alle Module anzeigen!).
-  Es wird automatisch ein 'Server Socket' als übergeordnete Instanz angelegt.  
-
-   ![](imgs/Server.png)  
-   ![](imgs/Server41.png)  
-  In den Einstellungen ist mindestens ein freier Port (TCP) einzutragen.  
-  Die URI bezeichnet den Pfad unter welchen der Server WebSocket Verbindungen annehmen soll.  
-  z.B. `/meinWebSocketServer/`  
-  Aktuell ist es nicht möglich mehrere WebSocket-Server parallel auf einem Port zu betreiben.  
-  Der Modus legt fest ob sich Clients mit oder ohne Verschlüsselung verbinden dürfen.  
-  Das optionale Zertifikat wird bei aktiver Verschlüsselung einmalig generiert und ist selbst signiert.  Es kann jederzeit durch ein eigenes Ersetzt werden.  
-  Die Zertifikate werden innerhalb der IPS-Setting gespeichert und können direkt über die Konfiguration der Instanz hochgeladen werden.  
-  Die optionale HTTP Basis-Authentifizierung kann aktiviert, und mit einem Benutzer und Passwort versehen werden.  
-
-## 6. PHP-Befehlsreferenz
+Beispiel per PHP:
 
 ```php
-bool WSS_SendPing(integer $InstanzeID, string $ClientIP, int $ClientPort, string $Text);
+IPS_SetProperty(12345, 'URI', '/ws');
+IPS_SetProperty(12345, 'Interval', 30);
+IPS_ApplyChanges(12345);
 ```
 
- Senden die in `$Text` übergeben Daten als Payload eines Ping an den in `$ClientIP` & `$ClientPort` angegeben WebSocket-Client.  
- Der Rückgabewert ist `True`, wenn der Client verbunden ist und den Ping beantwortet.  
+Beim Übernehmen der Einstellungen trennt der Server alle bestehenden Verbindungen (Close mit Code 1001), damit neue Einstellungen für alle Clients gelten.
 
-## 7. Parameter / Modul-Infos
+Im Aktionsbereich zeigt die Liste **Verbindungen** alle Clients mit IP-Adresse, Port, Zustand, Zeitpunkt des Verbindungsaufbaus, letzter Aktivität, URI (ab der eingestellten URI) und Subprotokoll. `Aktualisieren` liest die Liste neu.
 
-GUID des Moduls (z.B. wenn Instanz per PHP angelegt werden soll):  
+| Status | Bedeutung |
+| --- | --- |
+| 102 | Server Socket aktiv, Verbindungen werden angenommen. |
+| 104 | Server Socket inaktiv oder nicht vorhanden. |
+| 204 | Ping-Intervall zu klein (min. 5 Sekunden). |
 
-|     Instanz      |                  GUID                  |
-| :--------------: | :------------------------------------: |
-| Websocket Server | {7869923C-6E1D-4E66-A0BD-627FAD1679C2} |
+Verbindungs- und Protokollfehler schreibt der WebSocket Server als Fehler mit IP-Adresse, Port und Grund ins Meldungsprotokoll, z.B. `[192.168.1.20:50123] Verbindung abgelehnt (404 Not Found): Falsche URI (/falsch)`. Gemeldet werden abgelehnte Verbindungsaufbauten (falsche URI, fehlende oder falsche Zugangsdaten, nicht erlaubter Origin, kein passendes Subprotokoll, ungültige Anfrage), Protokollfehler des Clients sowie Verbindungen ohne Verbindungsaufbau innerhalb von 10 Sekunden oder ohne Antwort auf den Ping. Neue und getrennte Verbindungen meldet der Server Socket selbst, wenn dort `Verbindungsereignisse protokollieren` aktiviert ist.
 
-Eigenschaften des 'Websocket Server' für Get/SetProperty-Befehle:  
+### Verschlüsselung (wss://)
 
-| Eigenschaft |   Typ   | Standardwert |                                  Funktion                                   |
-| :---------: | :-----: | :----------: | :-------------------------------------------------------------------------: |
-|    Open     | boolean |    false     |                      false für inaktiv, true für aktiv                      |
-|    Port     | integer |     8080     |              Port auf welchen der Server Verbindungen annimmt               |
-|     URI     | string  |      /       |                URI auf welche Clients sich verbinden dürfen                 |
-|  Interval   | integer |      0       |        Timeout & Ping-Intervall wenn Clients keine Daten übertragen         |
-|     TLS     | boolean |    false     |         True wenn Transport-Socket-Layer Verbindungen erlaubt sind          |
-|    Plain    | boolean |     true     |            True wenn unverschlüsselte Verbindungen erlaubt sind             |
-|  CertFile   | string  |   siehe *    |    Pfad zum Zertifikat (IPS4.1) / Zertifikat base64 encodiert (IPS4.2>)     |
-|   KeyFile   | string  |   siehe *    | Pfad zum privaten Schlüssel (IPS4.1) / Schlüssel base64 encodiert (IPS4.2>) |
-| KeyPassword | string  |   siehe *    |                       Passwort vom privaten Schlüssel                       |
-|  BasisAuth  | boolean |    false     |                  true = Basis-Authentifizierung verwenden                   |
-|  Username   | string  |              |                   Benutzername für die Authentifizierung                    |
-|  Password   | string  |              |                     Passwort für die Authentifizierung                      |
+Die Verschlüsselung erfolgt im Server Socket: dort SSL/TLS aktivieren (Eigenschaft `UseSSL`) und Zertifikat sowie privaten Schlüssel hinterlegen. Der WebSocket Server erhält die Daten bereits entschlüsselt, an seiner Konfiguration ändert sich nichts.
 
-\* Sobald TLS auf True gesetzt wird und kein Zertifikat vorliegt, wird ein selbst-signiertes Zertifikat erzeugt und in der Instanz eingetragen.  
-  Es ist jederzeit möglich das Zertifikat durch ein eigenes zu erstzen.  
-  Ab IPS4.2 können das Zertifikat und der Schlüssel über die Console direkt hochgeladen werden.  
+> [!NOTE]
+> Clients prüfen das Zertifikat. Ein selbst signiertes Zertifikat lehnen Browser und die meisten Bibliotheken ab, solange es nicht als vertrauenswürdig hinterlegt oder die Prüfung im Client abgeschaltet ist.
 
-## 8. Datenaustausch
+### Untergeordnete Instanzen
 
-**Datenempfang:**  
-  Vom WebSocket-Server zur untergeordneten Instanz (ReceiveData im fremden Modul).  
-  Die Datensätze werden erst nach dem Empfang eines Fin als ein Block weitergeleitet.  
-  Der WebSocket-Server buffert die Daten eigenständig bis zum nächten Paket mit gesetzten Fin-Flag.  
-  
-| Parameter  |   Typ   |                          Beschreibung                           |
-| :--------: | :-----: | :-------------------------------------------------------------: |
-|   DataID   | string  |             {8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}              |
-|  ClientIP  | string  |     Die IP-Adresse des Client von welchem die Daten kommen      |
-| ClientPort | string  |        Die Port des Client von welchem die Daten kommen         |
-|  FrameTyp  | integer | 0 = neu verbunden, 1 = text, 2 = binär, 8 = getrennt, 10 = pong |
-|   Buffer   | string  |              Payload, nur bei FrameTyp 1, 2 und 9               |
+Der WebSocket Server reicht empfangene Nachrichten an alle untergeordneten Instanzen weiter. Pings, Pongs und Close beantwortet er selbst.
 
-  ![](imgs/IfWSS.png)  
+![Datenfluss des WebSocket Servers](imgs/dataflow_overview.svg)
 
-  Folgende GUID ist komplatible mit dem ServerSocket und kann ebenfalls zum empfang genutzt werden.  
+- **Instanzen, die einen Server Socket erwarten** (z.B. der [Client Splitter](../ClientSplitter/README.md) dieser Library, der MQTT Server oder die Register Variable), erhalten jede Nachricht wie Daten eines Server Socket, mit IP-Adresse und Port des Clients sowie die Meldungen `verbunden` und `getrennt`. Ihre Antworten gehen an den jeweiligen Client und werden im selben Typ (Text oder binär) gesendet wie die letzte Nachricht dieses Clients.
+- **Instanzen mit der einfachen Schnittstelle** (z.B. JSON Decoder) erhalten nur den Inhalt der Nachrichten, ohne Absender. Was sie senden, geht an alle verbundenen Clients.
 
-| Parameter  |   Typ   |                          Beschreibung                           |
-| :--------: | :-----: | :-------------------------------------------------------------: |
-|   DataID   | string  |             {7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}              |
-|  ClientIP  | string  | Die IP-Adresse des Client zu welchem die Daten versendet werden |
-| ClientPort | string  |    Die Port des Client zu welchem die Daten versendet werden    |
-|    Type    | integer |           0 = Daten, 1 = neu verbunden, 2 = getrennt            |
-|   Buffer   | string  |                 Payload, nur wenn Type = 0 ist                  |
+Der WebSocket Server prüft, welche Schnittstellen seine untergeordneten Instanzen kennen, und sendet nur über die benötigten. Kennt eine Instanz mehrere (z.B. Register Variable), erhält sie die Nachrichten über die Server-Socket-Schnittstelle, also mit Absender.
 
-**Datenversand:**  
-  Von der untergeordneten Instanz zum WebSocket-Server (SendDataToParent im fremden Modul).  
-  Es wird true zurückgeliefert wenn die Funktion gemäß FrameTyp erfolgreich ausgeführt wurde.  
+> [!NOTE]
+> Hängen eine Instanz, die nur die einfache Schnittstelle kennt (z.B. JSON Decoder), und eine Register Variable gemeinsam direkt am WebSocket Server, erhält die Register Variable jede Nachricht doppelt (mit und ohne Absender). Abhilfe: Den JSON Decoder hinter einen [Client Splitter](../ClientSplitter/README.md) setzen.
 
-| Parameter  |   Typ   |                          Beschreibung                           |
-| :--------: | :-----: | :-------------------------------------------------------------: |
-|   DataID   | string  |             {714B71FB-3D11-41D1-AFAC-E06F1E983E09}              |
-|  ClientIP  | string  | Die IP-Adresse des Client zu welchem die Daten versendet werden |
-| ClientPort | string  |        Die Port des Client von welchem die Daten kommen         |
-|  FrameTyp  | integer |   0 = continuation, 1 = text, 2 = binär, 8 = close, 9 = ping    |
-|    Fin     |  bool   |    true wenn Paket komplett, false wenn weitere Daten folgen    |
-|   Buffer   | string  |            Payload, außer bei FrameTyp 8, dann leer             |
+#### Register Variable
 
-  ![](imgs/IfWSS2.png)  
+Die [Register Variable](https://www.symcon.de/en/service/documentation/module-reference/registervariable/) kann direkt unter dem WebSocket Server angelegt werden. Ihr Zielskript erhält jede Nachricht mit IP-Adresse und Port des Clients sowie die Meldungen `verbunden` und `getrennt`, genau wie an einem Server Socket.
 
-  Folgende GUID ist komplatible mit dem ServerSocket und kann ebenfalls zum senden genutzt werden.  
+#### JSON Decoder
 
-| Parameter  |   Typ   |                          Beschreibung                           |
-| :--------: | :-----: | :-------------------------------------------------------------: |
-|   DataID   | string  |             {C8792760-65CF-4C53-B5C7-A30FCC84FEFE}              |
-|  ClientIP  | string  | Die IP-Adresse des Client zu welchem die Daten versendet werden |
-| ClientPort | string  |    Die Port des Client zu welchem die Daten versendet werden    |
-|    Type    | integer |         0 = Daten, 2 = Verbindung soll getrennt werden          |
-|   Buffer   | string  |              Payload, außer bei Type 2, dann leer               |
+Der [JSON Decoder](https://www.symcon.de/de/service/dokumentation/modulreferenz/logiken/json-decoder/) von Symcon kann direkt unter dem WebSocket Server angelegt werden (`Gateway ändern`). Jede vom Client gesendete JSON-Nachricht wird zerlegt, der JSON Decoder legt die Variablen selbst unter sich an, auch für verschachtelte Objekte und Arrays.
 
-  Mit folgender GUID (Virtual-IO) wird der Payload immer an alle verbundenen Clients versenden.  
+Aus der Nachricht `{"temperatur":21.5,"fenster":{"offen":true,"name":"Küche"},"werte":[1,2,3]}` entstehen z.B. die Variable `temperatur` sowie die Instanzen `fenster` (mit `offen` und `name`) und `werte` (mit `Index (1)` bis `Index (3)`).
 
-| Parameter |  Typ   |              Beschreibung              |
-| :-------: | :----: | :------------------------------------: |
-|  DataID   | string | {79827379-F36E-4ADA-8A95-5F8D1DC92FA9} |
-|  Buffer   | string |                Payload                 |
+> [!NOTE]
+> Der JSON Decoder erhält die Nachrichten **aller** verbundenen Clients. Nachrichten, die kein JSON sind (z.B. MQTT-Daten eines anderen Clients), ignoriert er. Sollen nur die Nachrichten eines bestimmten Clients ausgewertet werden, den [Client Splitter](../ClientSplitter/README.md) mit dessen IP-Adresse dazwischen setzen.
+
+#### MQTT über WebSocket
+
+Der [MQTT Server](https://www.symcon.de/en/service/documentation/module-reference/mqtt/) von Symcon kann unter dem WebSocket Server angelegt werden. MQTT-Clients verbinden sich dann per `ws://` bzw. `wss://` statt direkt per TCP, z.B. Webseiten mit MQTT.js oder ein Symcon MQTT Client über einen WebSocket-Client.
+
+![MQTT über WebSocket](imgs/dataflow_mqtt.svg)
+
+1. Im WebSocket Server unter **Subprotokolle** `mqtt` eintragen.
+2. Den MQTT Server mit dem WebSocket Server als übergeordneter Instanz anlegen.
+3. Auf der Gegenseite (z.B. ein anderes Symcon-System): MQTT Client → WebSocket-Client mit der URL `wss://<Host>:<Port>/`, **Typ `Binär`** und dem Header `Sec-WebSocket-Protocol` = `mqtt`.
+
+> [!IMPORTANT]
+> Im WebSocket-Client von Symcon den Typ `Binär` wählen. MQTT überträgt Binärdaten; mit Typ `Text` verwirft der WebSocket-Client Pakete, die kein gültiges UTF-8 sind (z.B. SUBSCRIBE), und die Verbindung funktioniert nur teilweise.
+
+### Schnittstellen für Entwickler
+
+Eigene Module können die WebSocket-Schnittstelle nutzen, die alle Möglichkeiten des Protokolls bietet. Der Inhalt in `Buffer` ist wie bei allen Modulen auf Basis von `IPSModuleStrict` HEX-kodiert (`bin2hex`/`hex2bin`).
+
+![WebSocket-Schnittstelle](imgs/dataflow_websocket.svg)
+
+**Empfang** (WebSocket Server an untergeordnete Instanz, `ReceiveData`):
+
+| Parameter | Typ | Beschreibung |
+| --- | --- | --- |
+| DataID | string | `{8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}` |
+| ClientIP | string | IP-Adresse des Clients |
+| ClientPort | integer | Port des Clients |
+| Type | integer | `0` = Daten, `1` = verbunden, `2` = getrennt |
+| FrameTyp | integer | `0` = verbunden, `1` = Text, `2` = binär, `8` = getrennt, `10` = Pong |
+| Buffer | string | Inhalt der Nachricht bzw. des Pong, sonst leer |
+| URI | string | Vom Client angeforderte URI ab der eingestellten URI, samt Query-String. Eingestellt `/ws`: Client auf `/ws` → `/`, auf `/ws/kueche?token=1` → `/kueche?token=1` |
+
+Nachrichten aus mehreren Fragmenten werden erst vollständig weitergegeben.
+
+Mehrere untergeordnete Instanzen können so unterschiedliche URIs bedienen: Jede filtert per `SetReceiveDataFilter` auf ihren Pfad, z.B. `.*"URI":"/kueche["?].*`. Schrägstriche in `URI` sind nicht maskiert (`/`, nicht `\/`).
+
+**Senden** (untergeordnete Instanz an WebSocket Server, `SendDataToParent`):
+
+| Parameter | Typ | Beschreibung |
+| --- | --- | --- |
+| DataID | string | `{714B71FB-3D11-41D1-AFAC-E06F1E983E09}` |
+| ClientIP | string | IP-Adresse des Clients, leer = alle Clients |
+| ClientPort | integer | Port des Clients, `0` = alle Verbindungen der IP-Adresse |
+| FrameTyp | integer | `0` = Fortsetzung (Fragment), `1` = Text, `2` = binär, `8` = Verbindung trennen, `9` = Ping (max. 125 Byte) |
+| Fin | boolean | `true` = letztes Fragment der Nachricht, `false` = weitere Fragmente folgen (dann mit FrameTyp `0`) |
+| Buffer | string | Inhalt, bei FrameTyp `8` leer |
+| URI | string | Optional: nur an Clients unter diesem Pfad senden bzw. diese trennen, z.B. `/kueche` (ohne Query-String, ab der eingestellten URI). Fehlt das Feld oder ist es leer, gilt die Auswahl über `ClientIP` und `ClientPort` allein. |
+
+Ist der Client nicht verbunden, meldet `SendDataToParent` einen Fehler.
+
+Kompatibel zum Server Socket (Datenpakete „Erweitert (Socket)“):
+
+![Server-Socket-Schnittstelle](imgs/dataflow_socket.svg)
+
+| Richtung | DataID | Felder |
+| --- | --- | --- |
+| Empfang | `{7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}` | `ClientIP`, `ClientPort`, `Type` (`0` = Daten, `1` = verbunden, `2` = getrennt), `Buffer` |
+| Senden | `{C8792760-65CF-4C53-B5C7-A30FCC84FEFE}` | `ClientIP`, `ClientPort` (`0` = alle Verbindungen der IP-Adresse), `Type` (`0` = Daten, `2` = Verbindung trennen), `Buffer` |
+
+Einfache Schnittstelle:
+
+![Einfache Schnittstelle](imgs/dataflow_simple.svg)
+
+| Richtung | DataID | Felder |
+| --- | --- | --- |
+| Empfang | `{018EF6B5-AB94-40C6-AA53-46943E824ACF}` | `Buffer` |
+| Senden | `{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}` | `Buffer`, geht an alle verbundenen Clients |
+
+Ein Beispielmodul für die WebSocket-Schnittstelle ist der [WebSocket Interface Test](../WebSocketServerIfTest/README.md).
+
+## 5. Statusvariablen
+
+Das Modul legt keine Statusvariablen an.
+
+## 6. Visualisierung
+
+Das Modul hat keine Darstellung in der Visualisierung.
+
+## 7. PHP-Befehlsreferenz
+
+`ClientIP` und `ClientPort` stehen in der Liste **Verbindungen** der Instanz oder im Ergebnis von `WSS_GetClients`. Alle Funktionen melden Fehler (z.B. Client nicht verbunden) als Fehlermeldung an den Aufrufer und liefern dann `false`.
+
+```php
+bool WSS_SendText(integer $InstanzID, string $ClientIP, integer $ClientPort, string $Text);
+```
+
+Sendet `$Text` als Textnachricht. `$Text` muss gültiges UTF-8 sein. `$ClientIP` leer sendet an alle verbundenen Clients, `$ClientPort` = `0` an alle Verbindungen der IP-Adresse. Liefert `true`, wenn die Nachricht an alle Ziele übergeben wurde. Ohne verbundene Clients liefert der Versand an alle ebenfalls `true`.
+
+```php
+WSS_SendText(12345, '127.0.0.1', 0, 'Antwort von Symcon');
+```
+
+```php
+bool WSS_SendBinary(integer $InstanzID, string $ClientIP, integer $ClientPort, string $Data);
+```
+
+Wie `WSS_SendText`, sendet `$Data` aber als Binärnachricht.
+
+```php
+WSS_SendBinary(12345, '', 0, 'binary broadcast');
+```
+
+```php
+bool WSS_SendPing(integer $InstanzID, string $ClientIP, integer $ClientPort, string $Text);
+```
+
+Sendet einen Ping mit `$Text` (max. 125 Byte) an genau eine Verbindung und wartet bis zu 2,5 Sekunden auf das Pong. Liefert `true`, wenn der Client mit demselben Inhalt antwortet.
+
+```php
+var_dump(WSS_SendPing(12345, '127.0.0.1', 19850, 'ping-test'));
+```
+
+```php
+bool WSS_DisconnectClient(integer $InstanzID, string $ClientIP, integer $ClientPort);
+```
+
+Trennt die Verbindung mit Close (Code 1000). `$ClientPort` = `0` trennt alle Verbindungen der IP-Adresse. Antwortet der Client nicht innerhalb von 2 Sekunden, wird die TCP-Verbindung getrennt.
+
+```php
+WSS_DisconnectClient(12345, '127.0.0.1', 17104);
+```
+
+```php
+array WSS_GetClients(integer $InstanzID);
+```
+
+Liefert alle Verbindungen. Je Verbindung: `IP`, `Port`, `State` (`Handshake`, `Connected`, `Closing`), `ConnectedSince` und `LastActivity` (Unix-Zeitstempel), `Protocol` (ausgehandeltes Subprotokoll, sonst leer), `URI` (angeforderte URI ab der eingestellten URI samt Query-String, z.B. `/kueche?token=1`, mindestens `/`).
+
+```php
+print_r(WSS_GetClients(12345));
+```
+
+## 8. Aktionen
+
+**Grundsätzlich können alle bedienbaren Statusvariablen als Ziel einer [`Aktion`](https://www.symcon.de/service/dokumentation/konzepte/automationen/ablaufplaene/aktionen/) mit `Auf Wert schalten` angesteuert werden, so dass hier keine speziellen Aktionen benutzt werden müssen.**
+
+Das Modul hat keine bedienbaren Statusvariablen und keine eigenen Aktionen.
 
 ## 9. Anhang
 
-**Changlog:**  
+### 1. Changelog
 
-Version 1.4:  
+Siehe [Changelog der Library](../README.md#2-changelog).
 
-- Broadcast möglich  
-- ServerSocket Interface ermöglich jetzt das trennen von Clients  
+### 2. Spenden
 
-Version 1.3:  
+Schenkungen als Unterstützung für den Autor werden hier akzeptiert:
 
-- Bessere Client Verwaltung und weiterleitung der Connect/Disconnect Events durch den neuen IPS ServerSocket  
-
-Version 1.2:  
-
-- Mehrfache Verbindungen von einer IP sind nun möglich
-
-Version 1.1:  
-
-- In Network-Library integriert
-
-Version 1.0:  
-
-- Erstes offizielles Release
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](https://paypal.me/Nall4chan)  
+[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](https://www.amazon.de/hz/wishlist/ls/YU4AI9AQT9F?ref_=wl_share)
 
 ## 10. Lizenz
 
-  IPS-Modul:  
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
-
-  Librarys:  
-  **PHP-TLS**  
-  https://github.com/rnaga/PHP-TLS  
-    Copyright (c) 2016 Ryohei Nagatsuka  
-
-  **Pure PHP Elliptic Curve Cryptography Library**  
-  https://github.com/phpecc/phpecc  
-
-  **Assert**  
-  https://github.com/beberlei/assert  
-    Copyright (c) 2011-2013, Benjamin Eberlei, All rights reserved.  
-
-  **AES GCM (Galois Counter Mode) PHP Implementation**  
-  https://github.com/Spomky-Labs/php-aes-gcm  
-    Copyright (c) 2016 Spomky-Labs  
+[Custom NC-SA](../LICENSE)

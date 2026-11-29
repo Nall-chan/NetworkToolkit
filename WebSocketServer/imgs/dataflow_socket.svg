@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="900" height="560" viewBox="0 0 900 560">
+  <title>WebSocket Server – Server-Socket-Schnittstelle</title>
+  <defs>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+    <marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#57606a"/>
+    </marker>
+    <style type="text/css">
+      text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+      .h { font-size: 14px; font-weight: bold; }
+      .s { font-size: 12px; }
+      .m { font-size: 12px; fill: #57606a; }
+      .title { font-size: 17px; font-weight: bold; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+      .id { font-family: Consolas, "Courier New", monospace; font-size: 11px; fill: #57606a; }
+      .ln { stroke: #57606a; stroke-width: 1.5; fill: none; }
+      .panel { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+      .orange { fill: #fff1e5; stroke: #fb8f44; stroke-width: 1.2; }
+      .green { fill: #dafbe1; stroke: #4ac26b; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="899" height="559" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text class="title" x="450" y="32" text-anchor="middle">Server-Socket-Schnittstelle (Erweitert Socket)</text>
+
+  <rect class="orange" x="40" y="50" width="820" height="50" rx="8"/>
+  <text class="h" x="450" y="80" text-anchor="middle">WebSocket Server</text>
+
+  <!-- arrows -->
+  <line class="ln" x1="60" y1="102" x2="60" y2="308" marker-end="url(#ae)"/>
+  <line class="ln" x1="840" y1="310" x2="840" y2="104" marker-end="url(#ae)"/>
+  <line class="ln" x1="60" y1="310" x2="840" y2="310"/>
+
+  <!-- RX panel -->
+  <rect class="panel" x="80" y="125" width="360" height="154" rx="6"/>
+  <text class="h" x="94" y="147">Empfang (ReceiveData)</text>
+  <text class="id" x="94" y="165">RX {7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}</text>
+  <text class="mono" x="94" y="189">ClientIP</text>
+  <text class="mono" x="94" y="207">ClientPort</text>
+  <text class="mono" x="94" y="225">Type</text>
+  <text class="mono" x="184" y="225">0 Daten, 1 verbunden, 2 getrennt</text>
+  <text class="mono" x="94" y="243">Buffer</text>
+  <text class="m" x="94" y="267">Absender: der jeweilige Client</text>
+
+  <!-- TX panel -->
+  <rect class="panel" x="460" y="125" width="360" height="154" rx="6"/>
+  <text class="h" x="474" y="147">Senden (SendDataToParent)</text>
+  <text class="id" x="474" y="165">TX {C8792760-65CF-4C53-B5C7-A30FCC84FEFE}</text>
+  <text class="mono" x="474" y="189">ClientIP</text>
+  <text class="mono" x="474" y="207">ClientPort</text>
+  <text class="mono" x="474" y="225">Type</text>
+  <text class="mono" x="474" y="243">Buffer</text>
+  <text class="m" x="474" y="267">Antwort geht an diesen Client</text>
+
+  <!-- children -->
+  <line class="ln" x1="195" y1="312" x2="195" y2="338" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <line class="ln" x1="450" y1="312" x2="450" y2="338" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <line class="ln" x1="705" y1="312" x2="705" y2="338" marker-start="url(#as)" marker-end="url(#ae)"/>
+
+  <rect class="green" x="80" y="340" width="230" height="56" rx="8"/>
+  <text class="h" x="195" y="363" text-anchor="middle">Client Splitter</text>
+  <text class="s" x="195" y="383" text-anchor="middle">filtert eine Client-IP</text>
+
+  <rect class="green" x="335" y="340" width="230" height="56" rx="8"/>
+  <text class="h" x="450" y="363" text-anchor="middle">MQTT Server</text>
+  <text class="s" x="450" y="383" text-anchor="middle">Symcon</text>
+
+  <rect class="green" x="590" y="340" width="230" height="56" rx="8"/>
+  <text class="h" x="705" y="363" text-anchor="middle">Register Variable</text>
+  <text class="s" x="705" y="383" text-anchor="middle">mit ClientIP/ClientPort</text>
+
+  <line class="ln" x1="195" y1="398" x2="195" y2="438" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <rect class="green" x="80" y="440" width="230" height="56" rx="8"/>
+  <text class="h" x="195" y="463" text-anchor="middle">Gerät</text>
+  <text class="s" x="195" y="483" text-anchor="middle">mit einfacher Schnittstelle</text>
+
+  <text class="m" x="450" y="532" text-anchor="middle">Antworten der Childs gehen nur an den Client mit passender ClientIP/ClientPort.</text>
+</svg>

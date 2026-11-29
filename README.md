@@ -1,113 +1,154 @@
 [![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Version](https://img.shields.io/badge/Modul%20Version-2.4-blue.svg)]()
-[![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
-[![Version](https://img.shields.io/badge/Symcon%20Version-4.3%20%3E-green.svg)](https://www.symcon.de/forum/threads/30857-IP-Symcon-4-3-%28Stable%29-Changelog)
-[![StyleCI](https://styleci.io/repos/104255893/shield?style=flat)](https://styleci.io/repos/104255893)  
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](#2-changelog)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#6-lizenz)
+[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
+[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)  
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](#3-spenden)
+[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](#3-spenden)
 
-# Network
-Diese Library enthält verschiedene Module für Netzwerkanwendungen.  
+# Network Toolkit <!-- omit in toc -->
 
-## Dokumentation
+Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt: WebSocket-Server im Datenfluss, Aufteilung nach Clients, Bereitstellung von Dateien über WebHooks und Erkennung von Geräten an ihren DHCP-Anfragen.
 
-**Inhaltsverzeichnis**
+## Inhaltsverzeichnis <!-- omit in toc -->
 
-- [Network](#network)
-  - [Dokumentation](#dokumentation)
-  - [1. Funktionsumfang](#1-funktionsumfang)
-  - [2. Voraussetzungen](#2-voraussetzungen)
-  - [3. Software-Installation](#3-software-installation)
-  - [4. Einrichten der Instanzen in IP-Symcon](#4-einrichten-der-instanzen-in-ip-symcon)
-  - [5. Anhang](#5-anhang)
-    - [1. GUID der Module](#1-guid-der-module)
-    - [2. Changlog](#2-changlog)
-    - [3. Spenden](#3-spenden)
-  - [6. Lizenz](#6-lizenz)
+- [1. Funktionsumfang](#1-funktionsumfang)
+- [2. Voraussetzungen](#2-voraussetzungen)
+- [3. Software-Installation](#3-software-installation)
+- [4. Enthaltene Module](#4-enthaltene-module)
+  - [WebSocket Server](#websocket-server)
+  - [WebSocket Interface Test](#websocket-interface-test)
+  - [Client Splitter](#client-splitter)
+  - [WebHook Reverse Proxy](#webhook-reverse-proxy)
+  - [DHCP Sniffer](#dhcp-sniffer)
+- [5. Anhang](#5-anhang)
+  - [1. GUID der Module](#1-guid-der-module)
+  - [2. Changelog](#2-changelog)
+  - [3. Spenden](#3-spenden)
+- [6. Lizenz](#6-lizenz)
 
 ## 1. Funktionsumfang
 
-- __WebHook Reverse Proxy__ ([Dokumentation](HookReverseProxy))  
-Bereitstellung fremder Dateien als IPS-WebHook.  
-
-- __DHCP-Sniffer__ ([Dokumentation](DHCPSniffer))  
-Überwacht ob ein bestimmtest Netzwerkgerät einen DHCP-Request sendet. (z.B. Handy betritt WLAN, Dashbutton wurde betätigt usw.)  
-
-- __WebSocket-Client__ ([Dokumentation](WebSocketClient))  
-Implementierung eines Clients mit Websocket Protokoll in IPS.  
-
-- __WebSocket-Server__ ([Dokumentation](WebSocketServer))  
-Implementierung eines Server mit Websocket Protokoll in IPS.  
-
-- __Client-Splitter__ ([Dokumentation](ClientSplitter))  
-Implementierung eines Splitters für ServerSocket und WebSocket-Server.  
-
-- __WebSocket-Server Demo-Modul__ ([Dokumentation](WebSocketServerIfTest))  
-Demo für den Datenaustausch mit dem WebSocket-Server.  
+- WebSocket-Server (RFC 6455) über dem Server Socket von Symcon, mit Verschlüsselung (`wss://`), Authentifizierung, Subprotokollen und Anbindung beliebiger Instanzen im Datenfluss (z.B. JSON Decoder, Register Variable, MQTT Server).
+- Aufteilung der Daten eines Server Socket oder WebSocket Server nach der IP-Adresse der Clients.
+- Bereitstellung von Dateien aus dem Datenverzeichnis von Symcon und von Inhalten anderer Server über WebHooks, als Ersatz für den alten `user`-Ordner, mit optionaler Authentifizierung.
+- Erkennung von Geräten an ihren DHCP- bzw. BOOTP-Anfragen, z.B. für die Anwesenheit von Smartphones.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 6.0
+- Symcon ab Version 8.2
 
 ## 3. Software-Installation
 
-   Bei privater Nutzung: Über das 'Module-Control' in IPS folgende URL hinzufügen.  
-    `git://github.com/Nall-chan/Network.git`  
+Über den Module Store die Library **Network Toolkit** installieren. Version 5.0 erscheint dort zunächst als Beta-Version.
 
-   **Bei kommerzieller Nutzung (z.B. als Errichter oder Integrator) wenden Sie sich bitte an den Autor.**  
+Alternativ in der Konsole unter `Kern Instanzen` → `Modules` die Adresse `https://github.com/Nall-chan/Network` hinzufügen.
 
-## 4. Einrichten der Instanzen in IP-Symcon
+## 4. Enthaltene Module
 
-Details sind in der Dokumentation der jeweiligen Module beschrieben.  
+### [WebSocket Server](WebSocketServer/README.md)
+
+Stellt einen WebSocket-Server im Datenfluss bereit. Die Verbindung nimmt ein Server Socket von Symcon an, der auch die Verschlüsselung übernimmt. Untergeordnete Instanzen erhalten die Nachrichten wie von einem Server Socket, über die einfache Schnittstelle oder über eine eigene Schnittstelle mit allen Möglichkeiten des Protokolls.
+
+### [WebSocket Interface Test](WebSocketServerIfTest/README.md)
+
+Beispielmodul für Entwickler, die eigene Module an den WebSocket Server anbinden.
+
+### [Client Splitter](ClientSplitter/README.md)
+
+Leitet nur die Daten eines Clients (IP-Adresse) eines Server Socket oder WebSocket Server an die untergeordneten Instanzen weiter und sendet deren Antworten nur an diesen Client.
+
+### [WebHook Reverse Proxy](HookReverseProxy/README.md)
+
+Liefert Dateien aus den Ordnern `user` und `HookProxy` im Datenverzeichnis von Symcon und Inhalte anderer Server über WebHooks aus. Je Hook ohne Authentifizierung, mit Benutzername und Passwort oder mit einem geheimen Pfadteil (Token).
+
+### [DHCP Sniffer](DHCPSniffer/README.md)
+
+Setzt eine Statusvariable, sobald ein Gerät mit der eingetragenen MAC-Adresse per DHCP oder BOOTP nach einer IP-Adresse fragt.
 
 ## 5. Anhang
 
 ### 1. GUID der Module
 
-|         Modul          |   Typ    |  Prefix   |                  GUID                  |
-| :--------------------: | :------: | :-------: | :------------------------------------: |
-|    Client Splitter     | Splitter |    WSC    | {7A107D38-75ED-47CB-83F9-F41228CAEEFA} |
-|      DHCP Sniffer      |  Device  |   DHCP    | {E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976} |
-| WebHook Reverse Proxy  |   Core   | HOOKPROXY | {26E5D8BC-8117-4DFB-9E85-66BB30F1CF95} |
-|    WebsocketClient     | Splitter |    WSC    | {3AB77A94-3467-4E66-8A73-840B4AD89582} |
-|    WebsocketServer     | Splitter |    WSS    | {7869923C-6E1D-4E66-A0BD-627FAD1679C2} |
-| WebSocketInterfaceTest | Splitter |  WSTest   | {FC11DB7C-4999-4EA7-B57A-82A878ADD273} |
+| Modul | Typ | Präfix | GUID |
+| --- | --- | --- | --- |
+| WebSocket Server | Splitter | WSS | `{7869923C-6E1D-4E66-A0BD-627FAD1679C2}` |
+| WebSocket Interface Test | Splitter | WSTEST | `{FC11DB7C-4999-4EA7-B57A-82A878ADD273}` |
+| Client Splitter | Splitter | WSC | `{7A107D38-75ED-47CB-83F9-F41228CAEEFA}` |
+| WebHook Reverse Proxy | Kern | HOOKPROXY | `{26E5D8BC-8117-4DFB-9E85-66BB30F1CF95}` |
+| DHCP Sniffer | Gerät | DHCP | `{E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976}` |
 
-### 2. Changlog
+### 2. Changelog
 
-Version 2.4:  
+**Version 5.0:**
 
-- Fix: WebSocketClient hat TLS-Pakete falsch zerlegt.  
+> [!IMPORTANT]
+> **Vor dem Update beachten:**
+>
+> - Voraussetzung ist jetzt Symcon ab Version 8.2.
+> - Die Library heißt jetzt **Network Toolkit**.
+> - Der WebSocket Client entfällt. Symcon bringt einen eigenen WebSocket Client mit, bestehende Instanzen darauf umstellen.
+> - Der WebSocket Server verschlüsselt nicht mehr selbst. Für `wss://` im übergeordneten Server Socket SSL/TLS mit Zertifikat aktivieren.
+> - `WSS_KeepAlive` entfällt, der Ping läuft über die Einstellung „Ping-Intervall“.
+> - Der WebSocket Server nimmt jetzt auch Unterpfade der eingestellten URI an (z.B. `/ws/kueche` bei `/ws`), bisher wurden sie mit `404` abgelehnt.
+> - WebHook Reverse Proxy: Die Konfiguration wird übernommen. Einträge mit einzelnen lokalen Dateien werden nicht mehr unterstützt, sie werden deaktiviert (Warnung im Meldungsprotokoll) und müssen auf einen Ordner umgestellt werden. Lokale Dateien werden nur noch aus den Ordnern `user` und `HookProxy` im Datenverzeichnis von Symcon ausgeliefert.
 
-Version 2.3:  
+**Neue Funktionen und Aktionen**
+
+- WebSocket Server: `WSS_SendText`, `WSS_SendBinary`, `WSS_SendPing`, `WSS_DisconnectClient`, `WSS_GetClients`.
+- WebSocket Interface Test: `WSTEST_SendFrameToURI`.
+
+**Geändertes Verhalten**
+
+- WebSocket Server: Liste erlaubter Origins, Subprotokolle (z.B. MQTT über WebSocket), Liste der Verbindungen im Formular, einfache Schnittstelle für Instanzen wie JSON Decoder und Register Variable.
+- WebSocket Server: Mehrere untergeordnete Instanzen können unterschiedliche URIs bedienen. Die WebSocket-Schnittstelle liefert die angeforderte URI mit und kann beim Senden an alle Clients auf eine URI beschränkt werden.
+- WebSocket Server: Abgelehnte Verbindungsaufbauten (mit Grund), Protokollfehler, fehlender Verbindungsaufbau und fehlende Antwort auf den Ping stehen als Fehler im Meldungsprotokoll. Neue und getrennte Verbindungen meldet weiterhin der Server Socket (Einstellung „Verbindungsereignisse protokollieren“).
+- Client Splitter: Status (aktiv, inaktiv, keine gültige IP-Adresse) und IP-Adresse als Zusammenfassung. Antworten gehen an alle offenen Verbindungen des Clients statt nur an die zuletzt aktive. Ohne Verbindung meldet das Senden den Fehler „Client nicht verbunden“. IPv6-Adressen dürfen in eckigen Klammern und in Langform eingetragen werden.
+- WebHook Reverse Proxy: Ordner statt einzelner Dateien (mit Unterordnern, `index.html`, Spulen in Audio und Video, Browser-Cache), je Hook Authentifizierung ohne, mit Benutzername und Passwort oder mit Token im Pfad, optional Anfragen aus der Visualisierung ohne Authentifizierung. Liste der Adressen mit Popup für Token und Links. Abgewiesene Zugriffe stehen als Warnung im Meldungsprotokoll.
+
+**Fehlerbehebungen**
+
+- WebSocket Server: Nachrichten in mehreren Teilen (Fragmente), Verbindungsaufbau mit Firefox, Senden an alle Clients, Status und Ping funktionierten nicht zuverlässig.
+- Client Splitter: Der IP-Filter passte auch auf ähnliche Adressen (z.B. `192.168.1.5` auf `192.168.105`). Die Meldungen „verbunden“ und „getrennt“ kamen als leere Nachrichten bei den untergeordneten Instanzen an.
+- WebHook Reverse Proxy: Die Hooks waren unter falscher Adresse registriert (`/hook//hook/…`) und nach einem Neustart von Symcon nicht mehr erreichbar.
+- DHCP Sniffer: Jedes empfangene Paket wurde ins Meldungsprotokoll geschrieben.
+
+**Version 2.4:**
+
+- Fix: WebSocketClient hat TLS-Pakete falsch zerlegt.
+
+**Version 2.3:**
 
 - Fix: DHCP-Sniffer hat während des Symcon Systemstart auf falsche DHCP Requests reagiert.
 
-Version 2.21:  
+**Version 2.21:**
 
-- Fix: Sec-WebSocket-Key hatte die falsche Länge.  
+- Fix: Sec-WebSocket-Key hatte die falsche Länge.
 
-Version 2.20:  
+**Version 2.20:**
 
-- Neu: WebHook Reverse Proxy  
+- Neu: WebHook Reverse Proxy
 
-Version 2.01:  
+**Version 2.01:**
 
-- Doku ergänzt  
+- Doku ergänzt
 
-Version 2.0:  
+**Version 2.0:**
 
-- WebSocket-Module in Network überführt  
+- WebSocket-Module in Network überführt
 
-Version 1.0:  
+**Version 1.0:**
 
-- Erstes offizielles Release  
+- Erstes offizielles Release
 
-### 3. Spenden  
-  
-  Die Library ist für die nicht kommzerielle Nutzung kostenlos, Schenkungen als Unterstützung für den Autor werden hier akzeptiert:  
+### 3. Spenden
+
+Schenkungen als Unterstützung für den Autor werden hier akzeptiert:
 
 [![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](https://paypal.me/Nall4chan)  
+[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](https://www.amazon.de/hz/wishlist/ls/YU4AI9AQT9F?ref_=wl_share)
 
 ## 6. Lizenz
 
-  IPS-Modul:  
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
+[Custom NC-SA](LICENSE)

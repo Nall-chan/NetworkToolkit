@@ -1,0 +1,12 @@
+{
+    "id": "{3C0B5F7E-8E1A-4F5B-9C63-2D7A1B6E4F10}",
+    "author": "Test",
+    "name": "Network Toolkit Test Modules",
+    "url": "",
+    "compatibility": {
+        "version": "8.1"
+    },
+    "version": "1.0",
+    "build": 1,
+    "date": 0
+}

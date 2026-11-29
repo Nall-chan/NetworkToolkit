@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="900" height="440" viewBox="0 0 900 440">
+  <title>WebSocket Server – WebSocket-Schnittstelle</title>
+  <defs>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+    <marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#57606a"/>
+    </marker>
+    <style type="text/css">
+      text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+      .h { font-size: 14px; font-weight: bold; }
+      .s { font-size: 12px; }
+      .m { font-size: 12px; fill: #57606a; }
+      .title { font-size: 17px; font-weight: bold; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+      .id { font-family: Consolas, "Courier New", monospace; font-size: 11px; fill: #57606a; }
+      .ln { stroke: #57606a; stroke-width: 1.5; fill: none; }
+      .panel { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+      .orange { fill: #fff1e5; stroke: #fb8f44; stroke-width: 1.2; }
+      .green { fill: #dafbe1; stroke: #4ac26b; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="899" height="439" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text class="title" x="450" y="32" text-anchor="middle">WebSocket-Schnittstelle</text>
+
+  <rect class="orange" x="40" y="50" width="820" height="50" rx="8"/>
+  <text class="h" x="450" y="80" text-anchor="middle">WebSocket Server</text>
+
+  <!-- arrows -->
+  <line class="ln" x1="60" y1="102" x2="60" y2="328" marker-end="url(#ae)"/>
+  <line class="ln" x1="840" y1="330" x2="840" y2="104" marker-end="url(#ae)"/>
+  <line class="ln" x1="60" y1="330" x2="840" y2="330"/>
+
+  <!-- RX panel -->
+  <rect class="panel" x="80" y="125" width="360" height="194" rx="6"/>
+  <text class="h" x="94" y="147">Empfang (ReceiveData)</text>
+  <text class="id" x="94" y="165">RX {8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}</text>
+  <text class="mono" x="94" y="189">ClientIP</text>
+  <text class="mono" x="94" y="207">ClientPort</text>
+  <text class="mono" x="94" y="225">Type</text>
+  <text class="mono" x="94" y="243">FrameTyp</text>
+  <text class="mono" x="184" y="243">0 verbunden, 1 Text, 2 binär,</text>
+  <text class="mono" x="184" y="261">8 getrennt, 10 Pong</text>
+  <text class="mono" x="94" y="279">Buffer</text>
+  <text class="mono" x="94" y="297">URI</text>
+  <text class="mono" x="184" y="297">ab eingestellter URI</text>
+
+  <!-- TX panel -->
+  <rect class="panel" x="460" y="125" width="360" height="194" rx="6"/>
+  <text class="h" x="474" y="147">Senden (SendDataToParent)</text>
+  <text class="id" x="474" y="165">TX {714B71FB-3D11-41D1-AFAC-E06F1E983E09}</text>
+  <text class="mono" x="474" y="189">ClientIP</text>
+  <text class="mono" x="564" y="189">leer = alle Clients</text>
+  <text class="mono" x="474" y="207">ClientPort</text>
+  <text class="mono" x="474" y="225">FrameTyp</text>
+  <text class="mono" x="564" y="225">0 Fortsetzung, 1 Text, 2 binär,</text>
+  <text class="mono" x="564" y="243">8 trennen, 9 Ping</text>
+  <text class="mono" x="474" y="261">Fin</text>
+  <text class="mono" x="474" y="279">Buffer</text>
+  <text class="mono" x="474" y="297">URI</text>
+  <text class="mono" x="564" y="297">optional, nur diese Clients</text>
+
+  <!-- child -->
+  <line class="ln" x1="450" y1="332" x2="450" y2="358" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <rect class="green" x="290" y="360" width="320" height="56" rx="8"/>
+  <text class="h" x="450" y="383" text-anchor="middle">eigenes Modul</text>
+  <text class="s" x="450" y="403" text-anchor="middle">z. B. WebSocket Interface Test</text>
+</svg>

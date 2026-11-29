@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1000" height="350" viewBox="0 0 1000 350">
+  <title>WebSocket Server – MQTT über WebSocket</title>
+  <defs>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+    <marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#57606a"/>
+    </marker>
+    <style type="text/css">
+      text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+      .h { font-size: 13px; font-weight: bold; }
+      .s { font-size: 12px; }
+      .m { font-size: 12px; fill: #57606a; }
+      .title { font-size: 17px; font-weight: bold; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 11px; }
+      .ln { stroke: #57606a; stroke-width: 1.5; fill: none; }
+      .dash { stroke: #57606a; stroke-width: 1.5; fill: none; stroke-dasharray: 6 4; }
+      .frame { fill: #ffffff; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 5 4; }
+      .gray { fill: #f0f2f4; stroke: #8c959f; stroke-width: 1.2; }
+      .blue { fill: #ddf4ff; stroke: #54aeff; stroke-width: 1.2; }
+      .orange { fill: #fff1e5; stroke: #fb8f44; stroke-width: 1.2; }
+      .green { fill: #dafbe1; stroke: #4ac26b; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="349" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text class="title" x="500" y="32" text-anchor="middle">MQTT über WebSocket</text>
+
+  <!-- group frames -->
+  <rect class="frame" x="20" y="56" width="348" height="156" rx="8"/>
+  <text class="h" x="32" y="76">Client-System</text>
+  <text class="m" x="32" y="93">zweites oder dasselbe Symcon-System</text>
+
+  <rect class="frame" x="500" y="56" width="480" height="156" rx="8"/>
+  <text class="h" x="512" y="76">Symcon-Server</text>
+  <text class="m" x="512" y="93">mit WebSocket Server</text>
+
+  <!-- client side -->
+  <rect class="gray" x="32" y="104" width="100" height="96" rx="8"/>
+  <text class="h" x="82" y="146" text-anchor="middle">MQTT Client</text>
+  <text class="s" x="82" y="166" text-anchor="middle">Symcon</text>
+
+  <line class="ln" x1="134" y1="150" x2="170" y2="150" marker-start="url(#as)" marker-end="url(#ae)"/>
+
+  <rect class="gray" x="172" y="104" width="184" height="96" rx="8"/>
+  <text class="h" x="264" y="125" text-anchor="middle">WebSocket-Client</text>
+  <text class="s" x="264" y="145" text-anchor="middle">Typ: Binär</text>
+  <text class="mono" x="264" y="164" text-anchor="middle">Sec-WebSocket-Protocol: mqtt</text>
+  <text class="mono" x="264" y="183" text-anchor="middle">URL wss://host:8080</text>
+
+  <!-- network -->
+  <line class="ln" x1="358" y1="150" x2="510" y2="150" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <text class="h" x="434" y="138" text-anchor="middle">Netzwerk</text>
+  <text class="s" x="434" y="170" text-anchor="middle">wss:// (TLS)</text>
+
+  <!-- server side -->
+  <rect class="blue" x="512" y="104" width="130" height="96" rx="8"/>
+  <text class="h" x="577" y="135" text-anchor="middle">Server Socket</text>
+  <text class="s" x="577" y="155" text-anchor="middle">Symcon I/O</text>
+  <text class="s" x="577" y="173" text-anchor="middle">TLS · Port 8080</text>
+
+  <line class="ln" x1="644" y1="150" x2="680" y2="150" marker-start="url(#as)" marker-end="url(#ae)"/>
+
+  <rect class="orange" x="682" y="104" width="150" height="96" rx="8"/>
+  <text class="h" x="757" y="135" text-anchor="middle">WebSocket Server</text>
+  <text class="s" x="757" y="155" text-anchor="middle">Subprotokolle:</text>
+  <text class="mono" x="757" y="173" text-anchor="middle">mqtt</text>
+
+  <line class="ln" x1="834" y1="150" x2="866" y2="150" marker-start="url(#as)" marker-end="url(#ae)"/>
+
+  <rect class="green" x="868" y="104" width="100" height="96" rx="8"/>
+  <text class="h" x="918" y="146" text-anchor="middle">MQTT Server</text>
+  <text class="s" x="918" y="166" text-anchor="middle">Symcon</text>
+
+  <!-- browser / app -->
+  <rect class="gray" x="172" y="236" width="184" height="50" rx="8"/>
+  <text class="h" x="264" y="257" text-anchor="middle">Browser / App</text>
+  <text class="s" x="264" y="275" text-anchor="middle">mit MQTT.js</text>
+  <path class="dash" d="M358,261 L577,261 L577,204" marker-end="url(#ae)"/>
+  <text class="m" x="434" y="254" text-anchor="middle">gleicher Weg über wss://</text>
+
+  <text class="m" x="500" y="322" text-anchor="middle">Hinweis: Am WebSocket-Client Typ „Binär“ wählen – Typ Text funktioniert für MQTT nicht (Binärdaten).</text>
+</svg>

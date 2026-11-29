@@ -1,145 +1,112 @@
-# DHCPSniffer (Network)
+[![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](../README.md#2-changelog)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#10-lizenz)
+[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
+[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)
 
-Modul für IP-Symcon ab Version 4.3 ermöglicht es auf Events von Geräten zu reagieren, die eine Anfrage ins Netzwerk per DHCP oder dem Bootstrap Protocol stellen.
-So lässt sich zum Beispiel auf das Drücken eines Dashbuttons (siehe [Anhang](#7-anhang)) reagieren oder auf das Anmelden eines Geräts, wie ein Smartphone, in einem LAN.
+# DHCP Sniffer <!-- omit in toc -->
 
-## Dokumentation
+Reagiert auf Anfragen eines Geräts nach einer IP-Adresse (DHCP oder BOOTP), z.B. wenn sich ein Smartphone im WLAN anmeldet.
 
-**Inhaltsverzeichnis**
+## Inhaltsverzeichnis <!-- omit in toc -->
 
-- [DHCPSniffer (Network)](#dhcpsniffer-network)
-  - [Dokumentation](#dokumentation)
-  - [1. Funktionsumfang](#1-funktionsumfang)
-  - [2. Voraussetzungen](#2-voraussetzungen)
-  - [3. Installation](#3-installation)
-  - [4. Einrichten der Instanzen in IP-Symcon](#4-einrichten-der-instanzen-in-ip-symcon)
-  - [5. PHP-Befehlsreferenz](#5-php-befehlsreferenz)
-    - [Dashbutton](#dashbutton)
-  - [6. Parameter / Modul-Infos](#6-parameter--modul-infos)
-  - [7. Anhang](#7-anhang)
-    - [Nutzung eines Dashbutton in IPS](#nutzung-eines-dashbutton-in-ips)
-    - [Changlog](#changlog)
-  - [8. Lizenz](#8-lizenz)
+- [1. Funktionsumfang](#1-funktionsumfang)
+- [2. Voraussetzungen](#2-voraussetzungen)
+- [3. Software-Installation](#3-software-installation)
+- [4. Einrichten der Instanzen in Symcon](#4-einrichten-der-instanzen-in-symcon)
+- [5. Statusvariablen](#5-statusvariablen)
+- [6. Visualisierung](#6-visualisierung)
+- [7. PHP-Befehlsreferenz](#7-php-befehlsreferenz)
+- [8. Aktionen](#8-aktionen)
+- [9. Anhang](#9-anhang)
+  - [1. Changelog](#1-changelog)
+  - [2. Spenden](#2-spenden)
+- [10. Lizenz](#10-lizenz)
 
 ## 1. Funktionsumfang
 
-Viele Geräte besitzen keine feste IP Adresse, sondern erfragen diese im LAN an z.B. über das [Bootstrap Protocol](https://de.m.wikipedia.org/wiki/Bootstrap_Protocol "Bootstrap Protocol") oder über [DHCP](https://de.m.wikipedia.org/wiki/Dynamic_Host_Configuration_Protocol "DHCP") (Dynamic Host Configuration Protocol).  
-Dabei senden diese Geräte eine Anfrage in das Netzwerk und warten dann auf die Zuweisung einer IP Adresse durch einen Server.  
-Dieses Modul registriert solche Anfragen von Geräten auf Basis deren MAC-Adresse und kann dann ein Event in IP-Symcon auslösen.  
-Auf diese Weise ist es z.B. möglich auf das Drücken eine Dashbuttons zu reagieren oder das Einbuchen eines Smartphones in ein WLAN.  
+Geräte ohne feste IP-Adresse fragen beim Verbinden mit dem Netzwerk per [DHCP](https://de.wikipedia.org/wiki/Dynamic_Host_Configuration_Protocol) oder [BOOTP](https://de.wikipedia.org/wiki/Bootstrap_Protocol) nach einer Adresse. Diese Anfrage geht als Rundruf an alle Geräte im Netzwerk. Das Modul hört diese Anfragen mit, erkennt das Gerät an seiner MAC-Adresse und setzt eine Statusvariable. Darauf lassen sich Ereignisse und Ablaufpläne auslösen.
+
+Beispiele: Ein Smartphone meldet sich im WLAN an (Anwesenheit), ein Gerät wird eingeschaltet.
+
+Das Modul reagiert nur auf die Anfrage selbst. Wie oft ein Gerät fragt, bestimmt das Gerät: Viele Geräte fragen nur beim Verbinden und bei Ablauf der Adresszuteilung (Lease), Smartphones teils auch beim Aufwachen.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 6.0
-- Das Gerät, das ein Event in IP-Symcon auslösen soll, bezieht die IP Adresse dynamisch per DHCP oder Bootstrap (z.B. Dashbutton, Smartphone)
+- Symcon ab Version 8.2
+- Symcon und das Gerät befinden sich im selben Netzwerksegment (Rundrufe werden von Routern nicht weitergeleitet).
+- Das Gerät bezieht seine IP-Adresse per DHCP oder BOOTP.
 
-## 3. Installation
+> [!IMPORTANT]
+> Viele Smartphones verwenden je WLAN eine zufällige MAC-Adresse (private WLAN-Adresse, randomisierte MAC). Für die Erkennung muss im Smartphone für dieses WLAN die feste Geräteadresse eingestellt sein oder die dort angezeigte WLAN-MAC-Adresse eingetragen werden.
 
-Die IP-Symcon (min Ver. 4.3) Konsole öffnen. Im Objektbaum unter Kerninstanzen die Instanz __*Modules*__ durch einen doppelten Mausklick öffnen.  
+## 3. Software-Installation
 
-![Modules](../imgs/Modules.png?raw=true "Modules")
+Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](../README.md#3-software-installation).
 
-In der _Modules_ Instanz rechts oben auf den Button __*Hinzufügen*__ drücken.  
+## 4. Einrichten der Instanzen in Symcon
 
-![Modules](../imgs/Hinzufuegen.png?raw=true "Hinzufügen")
+Unter `Instanz hinzufügen` ist das Modul **DHCP Sniffer** zu finden. Für jedes Gerät wird eine eigene Instanz angelegt. Symcon legt beim ersten Mal automatisch einen UDP Socket auf Port 67 (Rundruf erlaubt, Adresse wiederverwendbar) als übergeordnete Instanz an, den alle DHCP Sniffer gemeinsam nutzen.
 
-In dem sich öffnenden Fenster folgende URL hinzufügen:  
+![Konfiguration](imgs/config.png)
 
-![Modules](../imgs/RepositoryURL.png?raw=true "URL Repository")  
+| Eigenschaft | Name | Typ | Standardwert | Beschreibung |
+| --- | --- | --- | --- | --- |
+| Protokoll | Protocol | integer | `2` | `0` = nur DHCP-Anfragen (DHCPREQUEST), `1` = nur BOOTP, `2` = DHCP und BOOTP |
+| MAC-Adresse des Geräts | Address | string | | MAC-Adresse, z.B. `94:7B:AE:C5:66:46`. Trennzeichen `:`, `-` und Leerzeichen sind erlaubt, Groß- und Kleinschreibung egal. |
+| Statusvariable | Action | integer | `0` | `0` = Ereignis (bei jeder Anfrage auf `true` gesetzt), `1` = Impuls (`true`, direkt danach `false`), `2` = Umschalten (wechselt bei jeder Anfrage) |
 
-    `https://github.com/Nall-chan/Network`  
-    
-und mit _OK_ bestätigen.  
+Ist keine gültige MAC-Adresse eingetragen, zeigt die Instanz Status 201.
 
-Anschließend erscheint ein Eintrag für das Modul in der Liste der Instanz _Modules_  
+Beispiel per PHP:
 
-## 4. Einrichten der Instanzen in IP-Symcon
+```php
+IPS_SetProperty(12345, 'Address', '94:7B:AE:C5:66:46');
+IPS_SetProperty(12345, 'Action', 0);
+IPS_ApplyChanges(12345);
+```
 
-In IP-Symcon wird von jedes Gerät das ein Event auslösen soll eine seperate Instanz angelegt. Der Mulicast Socket wird
-automatisch mit angelegt. Um die Instanz zu erstellen wechseln wir in die Kategorie, unter der wir die Instanz platzieren wollen
-und erstellen mit *CTRL+1* eine neue Instanz. Bei Gerät geben wir __*DHCP Sniffer*__ an. Bei Protocoll wählen wir das Protokoll aus, bei einem Dashbutton z.B. _DHCP & Bootp_.
-Unter _MAC Adress_ wird die MAC Adresse des Geräts eingetragen.
+> [!TIP]
+> Die MAC-Adresse eines Geräts steht meist in der Geräteliste des Routers (z.B. FRITZ!Box: Heimnetz, Netzwerk).
 
-## 5. PHP-Befehlsreferenz
+## 5. Statusvariablen
 
- (Keine PHP Funktionen)
+Je nach Einstellung **Statusvariable** legt die Instanz genau eine Variable an. Beim Wechsel der Einstellung wird die bisherige Variable gelöscht.
 
-### Dashbutton
+| Ident | Typ | Bedeutung |
+| --- | --- | --- |
+| EVENT | boolean | Wird bei jeder Anfrage des Geräts auf `true` gesetzt (Ereignis „bei Aktualisierung“ verwenden). |
+| IMPULSE | boolean | Bei jeder Anfrage kurz `true`, danach wieder `false`. |
+| TOGGLE | boolean | Wechselt bei jeder Anfrage den Wert. |
 
-Keine gesonderte Funktion, die Variable wird geändert sobald eine Anfrage vom Gerät mit der passenden MAC gestellt wird.
-Auf die Variable kann dann ein Ereigniss gelegt werden, dass bei Variablenänderung eine beliebige Aktion in IP-Symcon ausführt.
+## 6. Visualisierung
 
-## 6. Parameter / Modul-Infos
+Die Statusvariable wird als Wert ohne Bedienung angezeigt.
 
-GUID des Modules (z.B. wenn Instanz per PHP angelegt werden soll):  
+## 7. PHP-Befehlsreferenz
 
-|   Instanz    |                  GUID                  |
-| :----------: | :------------------------------------: |
-| DHCP Sniffer | {E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976} |
+Das Modul hat keine eigenen PHP-Befehle.
 
-Eigenschaften des 'DHCP Sniffer' für Get/SetProperty-Befehle:  
+## 8. Aktionen
 
-| Eigenschaft |   Typ   | Standardwert |                            Funktion                             |
-| :---------: | :-----: | :----------: | :-------------------------------------------------------------: |
-|  Protocol   | integer |              |                     Auswahl des Protokolls                      |
-|   Address   | string  |              | MAC Adresse des Geräts das ein Event in IP-Symcon auslösen soll |
-|   Action    | integer |              |           Art der Aktion, die ausgeführt werden soll            |
+**Grundsätzlich können alle bedienbaren Statusvariablen als Ziel einer [`Aktion`](https://www.symcon.de/service/dokumentation/konzepte/automationen/ablaufplaene/aktionen/) mit `Auf Wert schalten` angesteuert werden, so dass hier keine speziellen Aktionen benutzt werden müssen.**
 
-## 7. Anhang
+Das Modul hat keine bedienbaren Statusvariablen und keine eigenen Aktionen.
 
-### Nutzung eines Dashbutton in IPS  
+## 9. Anhang
 
- Zuerst muss der Dash Button mit der dazu gehörigen Amazon App von Amazon einrichtet werden. 
- In der Amazon App auf das Menü drücken
+### 1. Changelog
 
-![Setup1](imgs/setup1.png?raw=true "Setup1")  
+Siehe [Changelog der Library](../README.md#2-changelog).
 
-Mein Konto auswählen
+### 2. Spenden
 
-![Setup2](imgs/setup2.png?raw=true "Setup2")  
+Schenkungen als Unterstützung für den Autor werden hier akzeptiert:
 
-Bei Dash-Geräte auf _Ein neues Gerät einrichten_ drücken  
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](https://paypal.me/Nall4chan)  
+[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](https://www.amazon.de/hz/wishlist/ls/YU4AI9AQT9F?ref_=wl_share)
 
-![Setup3](imgs/setup3.png?raw=true "Setup3")  
+## 10. Lizenz
 
- im Anschluss den Anweisungen im Bildschirm der App folgen bzw. der Anleitung von Amazon [Einrichtung des Dashbuttons](https://www.amazon.de/gp/help/customer/display.html?nodeId=201746340 "Einrichten Ihres Dash Button-Gerätes") folgen.
-
- Wenn in einer Fritzbox eine Mitteilung eingerichtet ist bekommt man nun eine Email geschickt.
-
- ![FritzboxMessage](imgs/fritzboxmessage.png?raw=true "FritzboxMessage") 
-
- Die MAC Adresse notieren wir hier um diese dann später in IP-Symcon im Modul eintragen zu können. Man kann auch noch in der Fritzbox bzw. den verwendeten DHCP Server so Einrichten, das stets die gleiche IP Adresse an den Dash Button vergeben wird.
- Falls keine Mitteilung in Fritzbox oder einen anderen Router eingerichtet wurde, muss man im DHCP Server bzw. der Fritzbox nachschauen welches Gerät zuletzt eine neue IP Adresse zugewiesen bekommen hat. Dies ist dann der Dashbutton, hier ist die MAC Adresse zu notieren, diese brauchen wir für IP-Symcon.
-
- Jedes mal wenn der Dash Button gedrückt wird nun zur Zeit eine Bestellung ausgeführt. Wir können dann in IP-Symcon nachvollziehen wann eine Bestellung gesendet wurde indem wir die Variable loggen. Wenn wir den Dash Button _nicht für eine Bestellung benutzten wollen_, sondern damit z.B. eine Lampe schalten wollen, müssen wir den _Zugang des Dash Buttons zum Internet_ _**sperren**_,
- damit der Dashbutton nicht bei jedem Druck einen Artikel bestellt.
-
- Siehe auch
- [Internetnutzung in der Fritzbox einschränken](https://avm.de/service/fritzbox/fritzbox-7390/wissensdatenbank/publication/show/8_Internetnutzung-mit-Kindersicherung-einschraenken/ "Internet Nutzung einschränken").
-
- Dazu kann man den Zugang der MAC bzw. IP-Adresse zum Internet im Router _sperren_.
-
- In einer Fritzbox wechseln wir hierzu auf
-
-  ![FritzboxMenu](imgs/fritzmenu.png?raw=true "FritzboxMenu")  
-  
-  Dort wählen wir nun die passende IP Adresse aus und setzten diese auf _**Gesperrt**_
-  
-   ![FritzboxGesperrt1](imgs/fritzboxgesperrt1.png?raw=true "FritzboxGesperrt1")  
-
-   ![FritzboxGesperrt](imgs/fritzboxgesperrt.png?raw=true "FritzboxGesperrt")  
-
- Nun sollte bei einem Druck auf den Knopf die Leuchte erst ein paar Mal weiß und dann ein paar Mal rot leuchten, ist dies der Fall so sendet der Dash Button eine Anfrage in das LAN, eine Internet Verbindung wird aber keine aufgebaut und daher auch nichts bestellt.
-
- Die notierte MAC-Adresse wird nun unter _MAC Adresse_ in der DHCPSniffer Instanz eingetragen.  
-
-### Changlog  
-
-Version 1.0:  
-
-- Erstes offizielles Release
-
-## 8. Lizenz
-
-  IPS-Modul:  
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
+[Custom NC-SA](../LICENSE)

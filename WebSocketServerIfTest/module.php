@@ -2,88 +2,92 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/libs/WebSocketServerConstants.php';
+
+eval('declare(strict_types=1);namespace WebSocketInterfaceTest {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
+
+use NetworkToolkit\WebSocketServer\DataID;
+
 /**
- * WebSocketInterfaceTest Klasse zeigt die Verwendung des Datenaustausches mit einem WebSocket-Server oder -Client.
- * Erweitert IPSModule.
+ * Beispielmodul für die WebSocket-Schnittstelle des WebSocket Servers.
+ * Gibt empfangene Nachrichten im Debug aus und sendet Nachrichten per Instanzfunktion.
  *
- * @author        Michael Tröger <micha@nall-chan.net>
- * @copyright     2017 Michael Tröger
+ * @author        Michael Tröger <nall4chan@gmail.com>
+ * @copyright     2026 Michael Tröger
  * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
  *
- * @version       1.0
+ * @version       5.0
  *
- * @example <b>Ohne</b>
+ * @method bool SendDebug(string $Message, mixed $Data, int $Format)
  */
-class WebSocketInterfaceTest extends IPSModule
+class WebSocketInterfaceTest extends IPSModuleStrict
 {
-    /**
-     * Interne Funktion des SDK.
-     */
-    public function Create()
-    {
-        parent::Create();
-    }
+    use \WebSocketInterfaceTest\DebugHelper;
 
     /**
-     * Interne Funktion des SDK.
-     */
-    public function ApplyChanges()
-    {
-        parent::ApplyChanges();
-    }
-
-    public function SendTestServer(string $ClientIP, int $FrameTyp, string $Data, bool $Fin)
-    {
-        // Daten zum WebSocket-Server
-        $SendData['DataID'] = '{714B71FB-3D11-41D1-AFAC-E06F1E983E09}';
-        $SendData['ClientIP'] = $ClientIP;
-        $SendData['FrameTyp'] = $FrameTyp;
-        $SendData['Fin'] = $Fin;
-        $SendData['Buffer'] = utf8_encode($Data); // immer utf8_encode falls binäre Daten enthalten sind
-        $this->SendDebug('ClientIP', $SendData['ClientIP'], 0);
-        $this->SendDebug('FrameTyp', $SendData['FrameTyp'], 0);
-        $this->SendDebug('Fin', ($SendData['Fin'] ? 'true' : 'false'), 0);
-        $this->SendDebug('Buffer', $SendData['Buffer'], 0);
-
-        return $this->SendDataToParent(json_encode($SendData));
-    }
-
-    public function SendTestClient(int $FrameTyp, string $Data, bool $Fin)
-    {
-        // Daten zum WebSocket-Client
-        $SendData['DataID'] = '{BC49DE11-24CA-484D-85AE-9B6F24D89321}';
-        $SendData['FrameTyp'] = $FrameTyp;
-        $SendData['Fin'] = $Fin;
-        $SendData['Buffer'] = utf8_encode($Data); // immer utf8_encode falls binäre Daten enthalten sind
-        $this->SendDebug('FrameTyp', $SendData['FrameTyp'], 0);
-        $this->SendDebug('Fin', ($SendData['Fin'] ? 'true' : 'false'), 0);
-        $this->SendDebug('Buffer', $SendData['Buffer'], 0);
-        return $this->SendDataToParent(json_encode($SendData));
-    }
-
-    //################# DATAPOINTS PARENT
-
-    /**
-     * Empfängt Daten vom Parent.
+     * Sendet einen Frame über den WebSocket Server.
      *
-     * @param string $JSONString Das empfangene JSON-kodierte Objekt vom Parent.
+     * @param string $ClientIP   IP-Adresse des Clients, leer = alle Clients.
+     * @param int    $ClientPort Port des Clients, 0 = alle Verbindungen der IP-Adresse.
+     * @param int    $FrameTyp   0 = Fortsetzung, 1 = Text, 2 = binär, 8 = trennen, 9 = Ping.
+     * @param string $Data       Inhalt.
+     * @param bool   $Fin        True = letztes Fragment.
+     *
+     * @return bool True bei Erfolg.
      */
-    public function ReceiveData($JSONString)
+    public function SendFrame(string $ClientIP, int $ClientPort, int $FrameTyp, string $Data, bool $Fin): bool
     {
-        $Data = json_decode($JSONString);
+        $this->SendDebug('Send ' . $ClientIP . ':' . $ClientPort . ' FrameTyp ' . $FrameTyp . ($Fin ? '' : ' (no FIN)'), $Data, 0);
+        $this->SendDataToParent(json_encode([
+            'DataID'     => DataID::WebSocketTX,
+            'ClientIP'   => $ClientIP,
+            'ClientPort' => $ClientPort,
+            'FrameTyp'   => $FrameTyp,
+            'Fin'        => $Fin,
+            'Buffer'     => bin2hex($Data)
+        ]));
+        return true;
+    }
 
-        // Daten vom WebSocket-Server
-        if ($Data->DataID == '{8F1F6C32-B1AD-4B7F-8DFB-1244A96FCACF}') {
-            $this->SendDebug('FrameTyp', $Data->FrameTyp, 0);
-            $this->SendDebug('ClientIP', $Data->ClientIP, 0);
-            $this->SendDebug('ClientPort', $Data->ClientPort, 0);
-            $this->SendDebug('Receive', utf8_decode($Data->Buffer), 0);
-        }
+    /**
+     * Sendet einen Frame an alle Clients unter einer URI (relativ zur URI des WebSocket Servers).
+     *
+     * @param string $URI      Pfad ab der eingestellten URI, z.B. /kueche (ohne Query-String).
+     * @param int    $FrameTyp 0 = Fortsetzung, 1 = Text, 2 = binär, 8 = trennen, 9 = Ping.
+     * @param string $Data     Inhalt.
+     * @param bool   $Fin      True = letztes Fragment.
+     *
+     * @return bool True bei Erfolg.
+     */
+    public function SendFrameToURI(string $URI, int $FrameTyp, string $Data, bool $Fin): bool
+    {
+        $this->SendDebug('Send ' . $URI . ' FrameTyp ' . $FrameTyp . ($Fin ? '' : ' (no FIN)'), $Data, 0);
+        $this->SendDataToParent(json_encode([
+            'DataID'     => DataID::WebSocketTX,
+            'ClientIP'   => '',
+            'ClientPort' => 0,
+            'URI'        => $URI,
+            'FrameTyp'   => $FrameTyp,
+            'Fin'        => $Fin,
+            'Buffer'     => bin2hex($Data)
+        ]));
+        return true;
+    }
 
-        // Daten vom WebSocket-Client
-        if ($Data->DataID == '{C51A4B94-8195-4673-B78D-04D91D52D2DD}') {
-            $this->SendDebug('FrameTyp', $Data->FrameTyp, 0);
-            $this->SendDebug('Receive', utf8_decode($Data->Buffer), 0);
-        }
+    /**
+     * Daten vom WebSocket Server.
+     *
+     * @param string $JSONString
+     * @return string
+     */
+    public function ReceiveData(string $JSONString): string
+    {
+        $Data = json_decode($JSONString, true);
+        $this->SendDebug(
+            'Receive ' . $Data['ClientIP'] . ':' . $Data['ClientPort'] . ' ' . ($Data['URI'] ?? '') . ' Type ' . $Data['Type'] . ' FrameTyp ' . $Data['FrameTyp'],
+            (string) hex2bin($Data['Buffer']),
+            ($Data['FrameTyp'] == 2) ? 1 : 0
+        );
+        return '';
     }
 }

@@ -1,12 +1,12 @@
 {
     "id": "{6E9A9B31-7232-449C-AE1E-48CB511D3FA8}",
-    "name": "Network Library",
+    "name": "Network Toolkit",
     "author": "Michael Tröger",
     "url": "https://github.com/Nall-chan/Network/",
     "compatibility": {
-        "version": "6.0"
+        "version": "8.2"
     },
-    "version": "4.0",
-    "build": 400,
-    "date": 1701614025
+    "version": "5.0",
+    "build": 500,
+    "date": 1795944272
 }

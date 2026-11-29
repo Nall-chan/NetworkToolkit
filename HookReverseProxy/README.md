@@ -1,104 +1,165 @@
 [![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Version](https://img.shields.io/badge/Modul%20Version-2.20-blue.svg)]()
-[![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
-[![Version](https://img.shields.io/badge/Symcon%20Version-4.3%20%3E-green.svg)](https://www.symcon.de/forum/threads/30857-IP-Symcon-4-3-%28Stable%29-Changelog)
-[![StyleCI](https://styleci.io/repos/104255893/shield?style=flat)](https://styleci.io/repos/104255893)  
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](../README.md#2-changelog)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#10-lizenz)
+[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
+[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)
 
-# WebHook Reverse Proxy
-Stellt interne Dateien und URLs als WebHook bereit  
+# WebHook Reverse Proxy <!-- omit in toc -->
 
-## Dokumentation
+Stellt Dateien aus dem Datenverzeichnis von Symcon und Inhalte anderer Server im Netzwerk über WebHooks bereit. Ersatz für den alten `user`-Ordner des WebServers.
 
-**Inhaltsverzeichnis**
+## Inhaltsverzeichnis <!-- omit in toc -->
 
-- [WebHook Reverse Proxy](#webhook-reverse-proxy)
-  - [Dokumentation](#dokumentation)
-  - [1. Funktionsumfang](#1-funktionsumfang)
-  - [2. Voraussetzungen](#2-voraussetzungen)
-  - [3. Software-Installation](#3-software-installation)
-  - [4. Einrichten der Instanz in IP-Symcon](#4-einrichten-der-instanz-in-ip-symcon)
-  - [5. Statusvariablen und Profile](#5-statusvariablen-und-profile)
-  - [6. WebFront](#6-webfront)
-  - [7. PHP-Befehlsreferenz](#7-php-befehlsreferenz)
-  - [8. Anhang](#8-anhang)
-    - [1. Changelog](#1-changelog)
-  - [9. Lizenz](#9-lizenz)
+- [1. Funktionsumfang](#1-funktionsumfang)
+- [2. Voraussetzungen](#2-voraussetzungen)
+- [3. Software-Installation](#3-software-installation)
+- [4. Einrichten der Instanzen in Symcon](#4-einrichten-der-instanzen-in-symcon)
+  - [Hooks](#hooks)
+  - [Authentifizierung](#authentifizierung)
+  - [Adressen](#adressen)
+  - [Einbinden in die Visualisierung](#einbinden-in-die-visualisierung)
+- [5. Statusvariablen](#5-statusvariablen)
+- [6. Visualisierung](#6-visualisierung)
+- [7. PHP-Befehlsreferenz](#7-php-befehlsreferenz)
+- [8. Aktionen](#8-aktionen)
+- [9. Anhang](#9-anhang)
+  - [1. Changelog](#1-changelog)
+  - [2. Spenden](#2-spenden)
+- [10. Lizenz](#10-lizenz)
 
 ## 1. Funktionsumfang
 
-Über WebHooks des IPS-WebServer sind folgende Funktionen realisiert:  
+- Liefert Dateien aus den Ordnern `user` und `HookProxy` im Datenverzeichnis von Symcon aus, z.B. Bilder, HTML-, CSS- und JavaScript-Dateien, Audio und Video. Ohne Skript, nur über die Konfiguration.
+- Reicht Inhalte anderer Server (http, https, ftp) durch, z.B. das Standbild einer Kamera im lokalen Netzwerk.
+- Je Hook wählbar: keine Authentifizierung, Benutzername und Passwort (HTTP-Basic) oder ein geheimer Pfadteil (Token).
+- Optional werden Anfragen aus der Visualisierung ohne Authentifizierung zugelassen.
+- Unterstützt Teilabrufe (Spulen in Audio und Video) und Browser-Cache (unveränderte Dateien werden nicht erneut übertragen).
 
-- Bereitstellung von Lokale Dateien.  
-- Bereitstellung von im lokalen Netzwerk per http/https/ftp erreichbaren Dateien.  
-- Unterstützt Basic & Digist Authentification für die Quellen.
-- Überschreiben und erweitern von Get-Parametern ist möglich.  
+Der alte `user`-Ordner des WebServers hat eine eigene Authentifizierung, die nur für diesen Ordner gilt, und wird von Symcon nicht mehr empfohlen. Mit diesem Modul bleiben die Dateien im selben Ordner und sind über `/hook/<Name>/` erreichbar.
 
 ## 2. Voraussetzungen
 
-- IP-Symcon ab Version 6.0
+- Symcon ab Version 8.2
 
 ## 3. Software-Installation
 
- Dieses Modul ist Bestandteil der [Network-Library](../).  
+Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](../README.md#3-software-installation).
 
-   Bei privater Nutzung: Über das 'Module-Control' in IPS folgende URL hinzufügen.  
-    `git://github.com/Nall-chan/Network.git`  
+## 4. Einrichten der Instanzen in Symcon
 
-   **Bei kommerzieller Nutzung (z.B. als Errichter oder Integrator) wenden Sie sich bitte an den Autor.**  
+Unter `Instanz hinzufügen` ist das Modul **WebHook Reverse Proxy** zu finden. Eine Instanz kann beliebig viele Hooks bereitstellen.
 
-## 4. Einrichten der Instanz in IP-Symcon
+![Konfiguration](imgs/config.png)
 
-Das Modul ist im Dialog 'Instanz hinzufügen' unter den Kern-Instanzen zu finden.  
-![Instanz hinzufügen](imgs/add.png)  
+### Hooks
 
-Folgende Parameter sind in der Instanz zu konfigurieren:  
+Jede Zeile der Liste **Hooks** ist ein WebHook unter `/hook/<Name>/`. Beim Bearbeiten einer Zeile zeigt das Fenster nur die Einstellungen, die zur gewählten Art und Authentifizierung gehören.
 
-![Konfigurator](imgs/conf.png)  
-**Konfigurationsseite:**  
+| Spalte | Name | Typ | Standardwert | Beschreibung |
+| --- | --- | --- | --- | --- |
+| Aktiv | Active | boolean | `true` | Nur aktive Hooks werden bereitgestellt. |
+| Hook | Hook | string | | Name des Hooks, ergibt die Adresse `/hook/<Name>/`. Buchstaben, Ziffern, `_`, `.` und `-`, jeder Name nur einmal. |
+| Art | Type | integer | `0` | `0` = Ordner, `1` = URL |
+| Ordner | Root | integer | `0` | Nur Art Ordner: `0` = `user`, `1` = `HookProxy` im Datenverzeichnis von Symcon (z.B. `C:\ProgramData\Symcon\` unter Windows, `/var/lib/symcon/` unter Linux). Den Ordner `HookProxy` legt die Instanz bei Bedarf an. |
+| Unterordner oder URL | Source | string | | Art Ordner: Unterordner, z.B. `bilder/garten`, leer = ganzer Ordner. Art URL: vollständige Adresse, z.B. `http://192.168.1.20/snapshot.jpg`. |
+| Authentifizierung | Auth | integer | `0` | `0` = keine, `1` = Basic-Authentifizierung, `2` = Token im Pfad, siehe [Authentifizierung](#authentifizierung). |
+| Visu erlauben | AllowVisu | boolean | `false` | Anfragen aus der Visualisierung ohne Authentifizierung zulassen, siehe [Einbinden in die Visualisierung](#einbinden-in-die-visualisierung). |
+| Download | ForceDownload | boolean | `false` | Der Browser speichert die Datei, statt sie anzuzeigen. |
+| Query weiterreichen | AllowQuery | boolean | `false` | Nur Art URL: Parameter der Anfrage (`?a=1`) ergänzen bzw. überschreiben die Parameter der URL. |
+| Keine SSL-Prüfung | NoSSLCheck | boolean | `false` | Nur Art URL: Zertifikat nicht prüfen, z.B. bei selbst signierten Zertifikaten. |
 
-Werte pro Spalte:  
+Verhalten der Art **Ordner**:
 
-| Eigenschaft |  Typ   | Standardwert |                                      Funktion                                       |
-| :---------: | :----: | :----------: | :---------------------------------------------------------------------------------: |
-|    Hook     | string |    /hook/    |                     URI des WebHook. Muss mit /hook/ anfangen.                      |
-|     Url     | string |   http://    |            URL zur Quelle. Kann auch https oder eine lokale Datei sein.             |
-|   forceDL   |  bool  |    false     | Zwingt Browser die gelieferten Daten als Datei zu speichern und nicht darzustellen. |
-|  allowGet   |  bool  |     true     |        Erlaubt das Erweitern und Überscheiben von Parametern durch den Hook.        |
-|   weakSSL   |  bool  |    false     |     Deaktiviert die SSL Prüfung. Zum Beispiel für selbst-signierte Zertifikate.     |
+- Unterordner werden mitgeliefert: `/hook/bilder/garten/teich.jpg` liefert `<Ordner>/garten/teich.jpg`.
+- Beim Aufruf eines Ordners wird `index.html` bzw. `index.htm` ausgeliefert. Gibt es keine, antwortet der Hook mit `403`. Ordnerinhalte werden nie aufgelistet.
+- Dateien und Ordner, deren Name mit `.` beginnt (z.B. `.htpasswd`), werden nicht ausgeliefert.
+- Pfade außerhalb des gewählten Ordners (`..`, Verknüpfungen) werden abgewiesen.
+- Nur `GET` und `HEAD` sind erlaubt.
 
-## 5. Statusvariablen und Profile
+Beispiel per PHP:
 
-Dieses Modul legt keine Statusvariablen und Profile an.  
+```php
+IPS_SetProperty(12345, 'Hooks', json_encode([
+    ['Active' => true, 'Hook' => 'bilder', 'Type' => 0, 'Root' => 0, 'Source' => 'bilder', 'Auth' => 2, 'AllowVisu' => true, 'ForceDownload' => false, 'AllowQuery' => false, 'NoSSLCheck' => false]
+]));
+IPS_ApplyChanges(12345);
+```
 
-## 6. WebFront
+Ungültige Zeilen (z.B. doppelter Name, Unterordner mit `..`, URL ohne Host) werden nicht bereitgestellt. Die Instanz zeigt dann Status 201, den Grund nennt die Liste **Adressen**.
 
-Entfällt.  
+| Status | Bedeutung |
+| --- | --- |
+| 102 | Aktiv |
+| 201 | Mindestens ein Hook ist ungültig |
+
+### Authentifizierung
+
+| Eigenschaft | Name | Typ | Standardwert | Beschreibung |
+| --- | --- | --- | --- | --- |
+| Benutzername | Username | string | | Benutzername für alle Hooks mit Basic-Authentifizierung. |
+| Passwort | Password | string | | Passwort für alle Hooks mit Basic-Authentifizierung. |
+
+- **Keine**: Jeder, der die Adresse kennt und Symcon erreicht, kann die Dateien abrufen.
+- **Basic-Authentifizierung**: Der Browser fragt nach Benutzername und Passwort der Instanz. Für Bilder in der Visualisierung oder in der Symcon-App ungeeignet, da dort keine Abfrage erscheint.
+- **Token im Pfad**: Die Adresse enthält einen geheimen Teil, z.B. `/hook/bilder/_zwmptSA7tD8vvIGyuWgvw/teich.jpg`. Ohne oder mit falschem Token antwortet der Hook mit `404`. Relative Links in HTML-, CSS- und JavaScript-Dateien behalten den Token automatisch, eine ganze Webseite im Ordner funktioniert also ohne Anpassung. Das Token wird aus einem Geheimnis der Instanz berechnet. **Token erneuern** erzeugt ein neues Geheimnis, alle bisherigen Token-Adressen werden ungültig.
+
+> [!IMPORTANT]
+> Basic-Authentifizierung und Token nur über HTTPS (z.B. Symcon Connect) verwenden, wenn die Adresse außerhalb des eigenen Netzwerks genutzt wird. Ohne Verschlüsselung sind Passwort und Token mitlesbar.
+
+Abgewiesene Zugriffe (falsches Passwort, falsches Token) schreibt die Instanz als Warnung mit IP-Adresse ins Meldungsprotokoll. Bei Zugriffen über Symcon Connect steht dort die Adresse des Aufrufers mit dem Zusatz `(via 127.0.0.1)`. Die erste Anfrage eines Browsers ohne Passwort gehört zum normalen Ablauf der Basic-Authentifizierung und wird nicht gemeldet.
+
+### Adressen
+
+Die Liste **Adressen** im Aktionsbereich zeigt je Hook die Adresse (bei Token mit dem Token) und Hinweise wie `inaktiv`, `Ordner existiert nicht` oder den Grund einer ungültigen Zeile. Ein Klick auf eine Adresse öffnet ein Fenster mit dem Token und der relativen Adresse zum Kopieren sowie Links für alle Netzwerkadressen des Servers (Port 3777) und, falls aktiv, für Symcon Connect. Die Adresse gilt relativ zum Server, z.B. `http://192.168.1.10:3777/hook/bilder/`.
+
+### Einbinden in die Visualisierung
+
+Bilder, HTML-Seiten und Medien werden mit ihrer Adresse eingebunden, z.B. in einer HTML-Box:
+
+```html
+<img src="/hook/bilder/_zwmptSA7tD8vvIGyuWgvw/teich.jpg">
+```
+
+Mit **Visu erlauben** werden Anfragen ohne Passwort bzw. Token angenommen, wenn der Browser sie von einer Seite der Visualisierung sendet (Kachel-Visualisierung unter `/tile/` oder die Startseite `/`, auf der je nach Einstellung das WebFront oder die Kachel-Visualisierung läuft) und die Visualisierung unter derselben Adresse geladen wurde wie der Hook. Auf welchem Gerät der Browser läuft, spielt keine Rolle. Das gilt auch für Inhalte in HTML-Boxen.
+
+> [!TIP]
+> Hook-Adressen in der Visualisierung relativ angeben (`/hook/bilder/…`, ohne `http://` und Host). Dann passen sie zu jeder Adresse, unter der die Visualisierung aufgerufen wird. Das funktioniert auch über Symcon Connect. Bei einer absoluten Adresse mit anderem Namen als im Browser (z.B. Visualisierung über `http://symcon.local:3777`, Bild über `http://192.168.1.10:3777/hook/…`) wird die Anfrage abgewiesen.
+
+> [!WARNING]
+> **Visu erlauben** prüft nur die vom Browser gesendete Herkunftsseite (Referer). Außerhalb eines Browsers lässt sie sich fälschen. Die Option erspart den Token in der Visualisierung, schützt aber nicht vor gezielten direkten Abrufen. Für vertrauliche Inhalte den Token verwenden und **Visu erlauben** abschalten. In den Symcon-Apps ist voraussichtlich der Token nötig, da Apps meist keine Herkunftsseite senden (nicht geprüft).
+
+## 5. Statusvariablen
+
+Das Modul legt keine Statusvariablen an.
+
+## 6. Visualisierung
+
+Das Modul hat keine eigene Darstellung in der Visualisierung.
 
 ## 7. PHP-Befehlsreferenz
 
-Entfällt.  
+Das Modul hat keine eigenen PHP-Befehle.
 
-## 8. Anhang
+## 8. Aktionen
 
-### 1. Changelog  
+**Grundsätzlich können alle bedienbaren Statusvariablen als Ziel einer [`Aktion`](https://www.symcon.de/service/dokumentation/konzepte/automationen/ablaufplaene/aktionen/) mit `Auf Wert schalten` angesteuert werden, so dass hier keine speziellen Aktionen benutzt werden müssen.**
 
-Version 2.20:
+Das Modul hat keine bedienbaren Statusvariablen und keine eigenen Aktionen.
 
-- Neu: WebHook Reverse Proxy
+## 9. Anhang
 
-Version 2.01:  
+### 1. Changelog
 
-- Doku ergänzt  
+Siehe [Changelog der Library](../README.md#2-changelog).
 
-Version 2.0:  
+### 2. Spenden
 
-- WebSocket-Module in Network überführt  
+Schenkungen als Unterstützung für den Autor werden hier akzeptiert:
 
-Version 1.0:  
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](https://paypal.me/Nall4chan)  
+[![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](https://www.amazon.de/hz/wishlist/ls/YU4AI9AQT9F?ref_=wl_share)
 
-- Erstes offizielles Release  
+## 10. Lizenz
 
-## 9. Lizenz
-
-  IPS-Modul:  
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)  
+[Custom NC-SA](../LICENSE)

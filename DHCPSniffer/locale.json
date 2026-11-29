@@ -2,9 +2,13 @@
     "translations": {
         "de": {
             "Protocol": "Protokoll",
-            "MAC Address": "MAC Adresse",
-            "Action": "Aktion",
-            "This module is free for non-commercial use,\r\nDonations in support of the author are accepted here:": "Dieses Modul ist für die nicht kommerzielle Nutzung kostenlos,\r\nSchenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+            "MAC address of the device": "MAC-Adresse des Geräts",
+            "Status variable": "Statusvariable",
+            "Event (set to true on every request)": "Ereignis (bei jeder Anfrage auf true)",
+            "Impulse (true, then false)": "Impuls (true, danach false)",
+            "Toggle (changes on every request)": "Umschalten (wechselt bei jeder Anfrage)",
+            "Invalid MAC address": "Ungültige MAC-Adresse",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
         }
     }
 }
