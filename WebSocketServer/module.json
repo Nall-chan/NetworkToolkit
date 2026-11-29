@@ -1,6 +1,6 @@
 {
     "id": "{7869923C-6E1D-4E66-A0BD-627FAD1679C2}",
-    "name": "Websocket Server",
+    "name": "WebSocket Server",
     "type": 2,
     "vendor": "",
     "aliases": [],
@@ -19,5 +19,5 @@
         "{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}"
     ],
     "prefix": "WSS",
-    "url": "https://github.com/Nall-chan/Network"
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
 }

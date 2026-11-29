@@ -2,24 +2,42 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/libs/DHCPSnifferConstants.php';
+require_once dirname(__DIR__) . '/libs/DHCP.php';
+
+eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/BufferHelper.php') . '}');
 eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
+eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/SemaphoreHelper.php') . '}');
+
+use NetworkToolkit\DHCPSniffer\Action;
+use NetworkToolkit\DHCPSniffer\Locks;
+use NetworkToolkit\DHCPSniffer\Mac;
+use NetworkToolkit\DHCPSniffer\Packet;
+use NetworkToolkit\DHCPSniffer\Property;
+use NetworkToolkit\DHCPSniffer\Protocol;
+use NetworkToolkit\DHCPSniffer\Status;
+use NetworkToolkit\DHCPSniffer\Timing;
+use NetworkToolkit\DHCPSniffer\Variables;
 
 /**
- * DHCPSniffer Klasse implementiert einen Sniffer für DHCP Requests.
- * Erweitert IPSModuleStrict.
+ * DHCP Sniffer: erkennt ein Gerät an seinen DHCP- bzw. BOOTP-Anfragen (Rundruf an Port 67)
+ * und setzt eine Statusvariable.
  *
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2026 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       2.0
+ * @version       5.1
  *
- * @example <b>Ohne</b>
+ * @property int $LastXid Transaktions-ID der zuletzt gezählten Anfrage
+ * @property int $LastTime Zeitpunkt der zuletzt gezählten Anfrage (Unix-Zeit)
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
  */
 class DHCPSniffer extends IPSModuleStrict
 {
+    use \DHCPSniffer\BufferHelper;
     use \DHCPSniffer\DebugHelper;
+    use \DHCPSniffer\Semaphore;
 
     /**
      * Create
@@ -29,9 +47,11 @@ class DHCPSniffer extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
-        $this->RegisterPropertyString('Address', '');
-        $this->RegisterPropertyInteger('Protocol', 2);
-        $this->RegisterPropertyInteger('Action', 0);
+        $this->RegisterPropertyString(Property::Address, '');
+        $this->RegisterPropertyInteger(Property::Protocol, Protocol::Both);
+        $this->RegisterPropertyInteger(Property::Action, Action::Event);
+        $this->LastXid = 0;
+        $this->LastTime = 0;
     }
 
     /**
@@ -64,90 +84,29 @@ class DHCPSniffer extends IPSModuleStrict
      */
     public function ApplyChanges(): void
     {
-        $this->RegisterMessage(0, IPS_KERNELSTARTED);
-
         parent::ApplyChanges();
+        $this->LastXid = 0;
+        $this->LastTime = 0;
 
-        $Mac = $this->ReadPropertyString('Address');
-        if ($Mac == '') {
-            $Mac = 'FFFFFFFFFFFF';
+        $Action = $this->ReadPropertyInteger(Property::Action);
+        foreach (Variables::Idents as $Value => $Ident) {
+            // Nur die Variable der gewählten Art bleibt, die anderen werden gelöscht (Hinweis im Formular).
+            $this->MaintainVariable($Ident, $this->Translate(Variables::Names[$Value]), VARIABLETYPE_BOOLEAN, '', 0, $Value === $Action);
         }
-        $Mac = str_replace([' ', ':', '-'], ['', '', ''], $Mac);
-        if (strlen($Mac) != 12) {
-            $Mac = 'FFFFFFFFFFFF';
-            $this->SetStatus(IS_EBASE + 1);
+
+        $Mac = Mac::Normalize($this->ReadPropertyString(Property::Address));
+        if ($Mac === null) {
+            $this->SetStatus(Status::InvalidMac);
+        } elseif ($Mac === '') {
+            $this->SetStatus(IS_INACTIVE);
         } else {
             $this->SetStatus(IS_ACTIVE);
         }
-        $Mac = strtoupper($Mac);
-        $Filter = '.*"Buffer":"010106' . '.*' . $Mac . '.*';
-
-        $this->SendDebug('FILTER', $Filter, 0);
-
+        $this->SetSummary(($Mac === null) || ($Mac === '') ? '' : implode(':', str_split($Mac, 2)));
+        // Ohne gültige MAC die Broadcast-Adresse filtern, die kein Client als eigene Adresse sendet.
+        $Filter = Mac::ReceiveFilter(($Mac === null) || ($Mac === '') ? 'FFFFFFFFFFFF' : $Mac);
+        $this->SendDebug('Filter', $Filter, 0);
         $this->SetReceiveDataFilter($Filter);
-
-        switch ($this->ReadPropertyInteger('Action')) {
-            case 0: //EVENT
-                $vid = @$this->GetIDForIdent('EVENT');
-                if (!$vid) {
-                    $this->RegisterVariableBoolean('EVENT', 'EVENT');
-                }
-                $vid = @$this->GetIDForIdent('IMPULSE');
-                if ($vid > 0) {
-                    $this->UnregisterVariable('IMPULSE');
-                }
-                $vid = @$this->GetIDForIdent('TOGGLE');
-                if ($vid > 0) {
-                    $this->UnregisterVariable('TOGGLE');
-                }
-                break;
-            case 1: // IMPULSE
-                $vid = @$this->GetIDForIdent('EVENT');
-                if ($vid > 0) {
-                    $this->UnregisterVariable('EVENT');
-                }
-                $vid = @$this->GetIDForIdent('IMPULSE');
-                if (!$vid) {
-                    $this->RegisterVariableBoolean('IMPULSE', 'IMPULSE');
-                }
-                $vid = @$this->GetIDForIdent('TOGGLE');
-                if ($vid > 0) {
-                    $this->UnregisterVariable('TOGGLE');
-                }
-                break;
-            case 2: // Toggle
-                $vid = @$this->GetIDForIdent('EVENT');
-                if ($vid > 0) {
-                    $this->UnregisterVariable('EVENT');
-                }
-                $vid = @$this->GetIDForIdent('IMPULSE');
-                if ($vid > 0) {
-                    $this->UnregisterVariable('IMPULSE');
-                }
-                $vid = @$this->GetIDForIdent('TOGGLE');
-                if (!$vid) {
-                    $this->RegisterVariableBoolean('TOGGLE', 'TOGGLE');
-                }
-                break;
-        }
-    }
-
-    /**
-     * MessageSink
-     *
-     * @param  int $TimeStamp
-     * @param  int $SenderID
-     * @param  int $Message
-     * @param  array $Data
-     * @return void
-     */
-    public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
-    {
-        switch ($Message) {
-            case IPS_KERNELSTARTED:
-                $this->KernelReady();
-                break;
-        }
     }
 
     /**
@@ -158,64 +117,73 @@ class DHCPSniffer extends IPSModuleStrict
      */
     public function ReceiveData(string $JSONString): string
     {
-        $this->SendDebug('Data', $JSONString, 0);
-        $Data = hex2bin(json_decode($JSONString, true)['Buffer']);
-        $this->SendDebug('Data', $Data, 1);
-        $isDHCP = (substr($Data, 236, 4) === chr(0x63) . chr(0x82) . chr(0x53) . chr(0x63));
-        $isDHCPRequest = (substr($Data, 236, 7) === chr(0x63) . chr(0x82) . chr(0x53) . chr(0x63) . chr(0x35) . chr(0x01) . chr(0x03));
-        $this->SendDebug('isDHCP', $isDHCP, 0);
-        $this->SendDebug('isDHCPRequest', $isDHCPRequest, 0);
-        switch ($this->ReadPropertyInteger('Protocol')) {
-            case 0: // DHCP
-                if ($isDHCPRequest) {
-                    $this->SendEvent();
-                }
-                break;
-            case 1: // Bootp
-                if (!$isDHCP) {
-                    $this->SendEvent();
-                }
-                break;
-            case 2: // both
-                if ($isDHCPRequest) {
-                    $this->SendEvent();
-                } elseif (!$isDHCP) {
-                    $this->SendEvent();
-                }
-                break;
+        $Hex = (string) (json_decode($JSONString, true)['Buffer'] ?? '');
+        $Data = (string) @hex2bin($Hex);
+        $Packet = Packet::Parse($Data);
+        if ($Packet === null) {
+            $this->SendDebug('Ignored', 'no client request', 0);
+            return '';
         }
+        $this->SendDebug('Received', $Packet->Describe(), 0);
+        if ($Packet->Mac !== Mac::Normalize($this->ReadPropertyString(Property::Address))) {
+            $this->SendDebug('Ignored', 'other device', 0);
+            return '';
+        }
+        if (!$Packet->Counts($this->ReadPropertyInteger(Property::Protocol))) {
+            $this->SendDebug('Ignored', 'type not evaluated', 0);
+            return '';
+        }
+        if ($this->IsDuplicate($Packet->Xid)) {
+            $this->SendDebug('Ignored', 'same transaction', 0);
+            return '';
+        }
+        $this->Fire();
         return '';
     }
 
     /**
-     * KernelReady
+     * Prüft, ob eine Anfrage derselben Transaktion schon gezählt wurde (Wiederholungen, DISCOVER und REQUEST).
      *
-     * @return void
+     * @param int $Xid Transaktions-ID
      */
-    protected function KernelReady(): void
+    private function IsDuplicate(int $Xid): bool
     {
-        $this->ApplyChanges();
+        // Pakete laufen in parallelen Threads, daher gesperrt prüfen und setzen.
+        $Locked = $this->lock(Locks::Duplicate);
+        $Now = time();
+        $Duplicate = ($this->LastXid === $Xid) && (($Now - $this->LastTime) < Timing::DuplicateWindow);
+        if (!$Duplicate) {
+            $this->LastXid = $Xid;
+            $this->LastTime = $Now;
+        }
+        if ($Locked) {
+            $this->unlock(Locks::Duplicate);
+        }
+        return $Duplicate;
     }
 
     /**
-     * SendEvent
-     *
-     * @return void
+     * Setzt die Statusvariable der gewählten Art.
      */
-    protected function SendEvent(): void
+    private function Fire(): void
     {
-        $this->SendDebug('FIRE', 'EVENT', 0);
-        switch ($this->ReadPropertyInteger('Action')) {
-            case 0: //EVENT
-                $this->SetValue('EVENT', true);
+        $Action = $this->ReadPropertyInteger(Property::Action);
+        $Ident = Variables::Idents[$Action] ?? null;
+        if ($Ident === null) {
+            return;
+        }
+        $this->SendDebug('Fire', $Ident, 0);
+        switch ($Action) {
+            case Action::Event:
+                $this->SetValue($Ident, true);
                 break;
-            case 1: // IMPULSE
-                $this->SetValue('IMPULSE', true);
+            case Action::Impulse:
+                $this->SetValue($Ident, true);
                 usleep(1000);
-                $this->SetValue('IMPULSE', false);
+                $this->SetValue($Ident, false);
                 break;
-            case 2: // Toggle
-                $this->SetValue('TOGGLE', !$this->GetValue('TOGGLE'));
+            case Action::Toggle:
+                $this->SetValue($Ident, !$this->GetValue($Ident));
                 break;
         }
     }

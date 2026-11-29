@@ -8,6 +8,10 @@
             "Impulse (true, then false)": "Impuls (true, danach false)",
             "Toggle (changes on every request)": "Umschalten (wechselt bei jeder Anfrage)",
             "Invalid MAC address": "Ungültige MAC-Adresse",
+            "Request received": "Anfrage empfangen",
+            "Request impulse": "Anfrage-Impuls",
+            "Request toggle": "Anfrage-Wechsel",
+            "Changing the status variable deletes the previous variable. Events and links using it must be set up again.": "Ein Wechsel der Statusvariable löscht die bisherige Variable. Ereignisse und Verknüpfungen darauf müssen neu eingerichtet werden.",
             "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
         }
     }

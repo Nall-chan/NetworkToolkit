@@ -1,9 +1,9 @@
 [![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](#2-changelog)
-[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetworkToolkit%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](https://community.symcon.de/t/modul-network-toolkit-websocket-server-client-splitter-hook-reverse-proxy-dhcp-sniffer/)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetworkToolkit%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/de/service/dokumentation/installation/migrationen/v81-v90-q1-2026/)  
 [![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#6-lizenz)
-[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
-[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)  
+[![Check Style](https://github.com/Nall-chan/NetworkToolkit/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/NetworkToolkit/actions)
+[![Run Tests](https://github.com/Nall-chan/NetworkToolkit/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/NetworkToolkit/actions)  
 [![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](#3-spenden)
 [![Wunschliste](https://img.shields.io/badge/Wunschliste-Amazon-ff69fb.svg)](#3-spenden)
 
@@ -37,13 +37,13 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 
 ## 2. Voraussetzungen
 
-- Symcon ab Version 8.2
+- Symcon ab Version 9.0
 
 ## 3. Software-Installation
 
 Über den Module Store die Library **Network Toolkit** installieren. Version 5.0 erscheint dort zunächst als Beta-Version.
 
-Alternativ in der Konsole unter `Kern Instanzen` → `Modules` die Adresse `https://github.com/Nall-chan/Network` hinzufügen.
+Alternativ in der Konsole unter `Kern Instanzen` → `Modules` die Adresse `https://github.com/Nall-chan/NetworkToolkit` hinzufügen.
 
 ## 4. Enthaltene Module
 
@@ -80,6 +80,28 @@ Setzt eine Statusvariable, sobald ein Gerät mit der eingetragenen MAC-Adresse p
 | DHCP Sniffer | Gerät | DHCP | `{E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976}` |
 
 ### 2. Changelog
+
+**Version 5.1:**
+
+> [!IMPORTANT]
+> **Vor dem Update beachten:**
+>
+> - Voraussetzung ist jetzt Symcon ab Version 9.0.
+> - Das Repository heißt jetzt `https://github.com/Nall-chan/NetworkToolkit`. Wer die Library über `Kern Instanzen` → `Modules` mit der alten Adresse eingebunden hat, sollte die Adresse anpassen.
+
+**Geändertes Verhalten**
+
+- Der WebSocket Server heißt in der Modulliste jetzt korrekt **WebSocket Server**.
+- DHCP Sniffer: Neben DHCPREQUEST werden auch DHCPDISCOVER und DHCPINFORM gewertet.
+- DHCP Sniffer: Alle Pakete einer Anmeldung zählen nur einmal. Im Modus „Umschalten“ wechselte die Variable bisher bei Wiederholungen mehrfach.
+- DHCP Sniffer: Ohne eingetragene MAC-Adresse zeigt die Instanz Status 104 (inaktiv) statt 102. Die Zusammenfassung zeigt die MAC-Adresse.
+- DHCP Sniffer: Neu angelegte Statusvariablen erhalten übersetzte Namen (`Anfrage empfangen`, `Anfrage-Impuls`, `Anfrage-Wechsel`). Bestehende Variablen behalten ihren Namen.
+- DHCP Sniffer: Das Formular weist darauf hin, dass ein Wechsel der Statusvariable die bisherige Variable löscht.
+
+**Fehlerbehebungen**
+
+- DHCP Sniffer: Geräte, die den DHCP-Nachrichtentyp nicht als erste Option senden, wurden nicht erkannt.
+- DHCP Sniffer: Die MAC-Adresse wird nur noch im Feld der Client-Adresse gesucht, nicht irgendwo im Paket.
 
 **Version 5.0:**
 

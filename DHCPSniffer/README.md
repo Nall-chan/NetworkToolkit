@@ -1,9 +1,9 @@
 [![SDK](https://img.shields.io/badge/Symcon-PHPModul-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
-[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](../README.md#2-changelog)
-[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetwork%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/)  
+[![Module Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetworkToolkit%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.version&label=Modul%20Version&color=blue)](https://community.symcon.de/t/modul-network-toolkit-websocket-server-client-splitter-hook-reverse-proxy-dhcp-sniffer/)
+[![Symcon Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FNall-chan%2FNetworkToolkit%2Frefs%2Fheads%2Fmaster%2Flibrary.json&query=%24.compatibility.version&suffix=%3E&label=Symcon%20Version&color=green)](https://www.symcon.de/de/service/dokumentation/installation/migrationen/v81-v90-q1-2026/)  
 [![License](https://img.shields.io/badge/License-Custom--NC--SA-green.svg)](#10-lizenz)
-[![Check Style](https://github.com/Nall-chan/Network/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/Network/actions)
-[![Run Tests](https://github.com/Nall-chan/Network/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/Network/actions)
+[![Check Style](https://github.com/Nall-chan/NetworkToolkit/workflows/Check%20Style/badge.svg)](https://github.com/Nall-chan/NetworkToolkit/actions)
+[![Run Tests](https://github.com/Nall-chan/NetworkToolkit/workflows/Run%20Tests/badge.svg)](https://github.com/Nall-chan/NetworkToolkit/actions)
 
 # DHCP Sniffer <!-- omit in toc -->
 
@@ -30,11 +30,18 @@ Geräte ohne feste IP-Adresse fragen beim Verbinden mit dem Netzwerk per [DHCP](
 
 Beispiele: Ein Smartphone meldet sich im WLAN an (Anwesenheit), ein Gerät wird eingeschaltet.
 
-Das Modul reagiert nur auf die Anfrage selbst. Wie oft ein Gerät fragt, bestimmt das Gerät: Viele Geräte fragen nur beim Verbinden und bei Ablauf der Adresszuteilung (Lease), Smartphones teils auch beim Aufwachen.
+Das Modul reagiert nur auf Anfragen, die als Rundruf gesendet werden. Wie oft das passiert, bestimmt das Gerät:
+
+- Beim Verbinden mit dem Netzwerk (DHCPDISCOVER bzw. DHCPREQUEST), Smartphones teils auch beim Aufwachen.
+- Die normale Verlängerung der Adresszuteilung (Lease) sendet das Gerät direkt an den DHCP-Server, sie ist für Symcon **nicht** sichtbar. Erst wenn der Server nicht antwortet, folgt nach etwa 7/8 der Lease-Dauer ein Rundruf.
+
+Für eine Abwesenheitserkennung reicht das Modul daher allein nicht aus. Es meldet zuverlässig das Ankommen eines Geräts, nicht dessen Weggehen.
+
+Alle Pakete einer Anmeldung (Anfrage, Wiederholungen) gehören zu einer Transaktion und werden nur einmal gewertet.
 
 ## 2. Voraussetzungen
 
-- Symcon ab Version 8.2
+- Symcon ab Version 9.0
 - Symcon und das Gerät befinden sich im selben Netzwerksegment (Rundrufe werden von Routern nicht weitergeleitet).
 - Das Gerät bezieht seine IP-Adresse per DHCP oder BOOTP.
 
@@ -53,11 +60,17 @@ Unter `Instanz hinzufügen` ist das Modul **DHCP Sniffer** zu finden. Für jedes
 
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
-| Protokoll | Protocol | integer | `2` | `0` = nur DHCP-Anfragen (DHCPREQUEST), `1` = nur BOOTP, `2` = DHCP und BOOTP |
+| Protokoll | Protocol | integer | `2` | `0` = nur DHCP (DHCPDISCOVER, DHCPREQUEST, DHCPINFORM), `1` = nur BOOTP, `2` = DHCP und BOOTP |
 | MAC-Adresse des Geräts | Address | string | | MAC-Adresse, z.B. `94:7B:AE:C5:66:46`. Trennzeichen `:`, `-` und Leerzeichen sind erlaubt, Groß- und Kleinschreibung egal. |
 | Statusvariable | Action | integer | `0` | `0` = Ereignis (bei jeder Anfrage auf `true` gesetzt), `1` = Impuls (`true`, direkt danach `false`), `2` = Umschalten (wechselt bei jeder Anfrage) |
 
-Ist keine gültige MAC-Adresse eingetragen, zeigt die Instanz Status 201.
+| Status | Bedeutung |
+| --- | --- |
+| 102 | Aktiv |
+| 104 | Inaktiv, keine MAC-Adresse eingetragen |
+| 201 | Ungültige MAC-Adresse |
+
+Die Zusammenfassung der Instanz zeigt die eingetragene MAC-Adresse.
 
 Beispiel per PHP:
 
@@ -72,13 +85,18 @@ IPS_ApplyChanges(12345);
 
 ## 5. Statusvariablen
 
-Je nach Einstellung **Statusvariable** legt die Instanz genau eine Variable an. Beim Wechsel der Einstellung wird die bisherige Variable gelöscht.
+Je nach Einstellung **Statusvariable** legt die Instanz genau eine Variable an.
 
-| Ident | Typ | Bedeutung |
-| --- | --- | --- |
-| EVENT | boolean | Wird bei jeder Anfrage des Geräts auf `true` gesetzt (Ereignis „bei Aktualisierung“ verwenden). |
-| IMPULSE | boolean | Bei jeder Anfrage kurz `true`, danach wieder `false`. |
-| TOGGLE | boolean | Wechselt bei jeder Anfrage den Wert. |
+> [!WARNING]
+> Beim Wechsel der Einstellung **Statusvariable** löscht die Instanz die bisherige Variable. Ereignisse und Verknüpfungen darauf müssen neu eingerichtet werden. Das Konfigurationsformular weist darauf hin.
+
+| Ident | Name | Typ | Bedeutung |
+| --- | --- | --- | --- |
+| EVENT | Anfrage empfangen | boolean | Wird bei jeder Anfrage des Geräts auf `true` gesetzt (Ereignis „bei Aktualisierung“ verwenden). |
+| IMPULSE | Anfrage-Impuls | boolean | Bei jeder Anfrage kurz `true`, danach wieder `false`. |
+| TOGGLE | Anfrage-Wechsel | boolean | Wechselt bei jeder Anfrage den Wert. |
+
+Bis Version 5.0 hießen neu angelegte Variablen wie ihr Ident (`EVENT`, `IMPULSE`, `TOGGLE`). Bestehende Variablen behalten ihren Namen.
 
 ## 6. Visualisierung
 

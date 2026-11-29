@@ -26,9 +26,9 @@ use NetworkToolkit\HookProxy\Status;
  *
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2026 Michael Tröger
- * @license       https://creativecommons.org/licenses/by-nc-sa/4.0/ CC BY-NC-SA 4.0
+ * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.0
+ * @version       5.1
  *
  * @property string[] $RegisteredHooks Von dieser Instanz registrierte Hooks (flüchtig wie die Hooks selbst)
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)

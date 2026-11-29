@@ -46,6 +46,10 @@
                     "value": 2
                 }
             ]
+        },
+        {
+            "type": "Label",
+            "caption": "Changing the status variable deletes the previous variable. Events and links using it must be set up again."
         }
     ],
     "actions": [
