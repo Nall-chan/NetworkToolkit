@@ -285,3 +285,31 @@ class StreamFrame
         return $Frames;
     }
 }
+
+/**
+ * Filter des Syslog Device für den Datenfluss (SetReceiveDataFilter).
+ */
+class ReceiveFilter
+{
+    /**
+     * Filter aus Absender und Schweregrad, damit Symcon unpassende Meldungen gar nicht erst zustellt.
+     *
+     * Der Server sendet die Felder immer in der Reihenfolge Host, HostName, Facility, Severity, … (Message::ToArray).
+     * Anführungszeichen in Texten sind im JSON maskiert, ein Meldungstext kann den Filter daher nicht treffen.
+     *
+     * @param string $Host IP-Adresse des Absenders, leer = alle
+     * @param int $MaxSeverity Höchster ausgewerteter Schweregrad (0–7)
+     * @return string Leer = alle Meldungen
+     */
+    public static function Build(string $Host, int $MaxSeverity): string
+    {
+        $Filter = '';
+        if ($Host !== '') {
+            $Filter .= '.*"' . Field::Host . '":"' . preg_quote($Host) . '"';
+        }
+        if (($MaxSeverity >= Severity::Emergency) && ($MaxSeverity < Severity::Debug)) {
+            $Filter .= '.*"' . Field::Severity . '":[0-' . $MaxSeverity . '],';
+        }
+        return ($Filter === '') ? '' : $Filter . '.*';
+    }
+}

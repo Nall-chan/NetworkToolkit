@@ -47,7 +47,7 @@ Unter `Instanz hinzufügen` ist das Modul **Syslog Device** zu finden. Bequemer 
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | IP-Adresse des Absenders | Host | string | | Nur Meldungen dieser IP-Adresse. Leer = Meldungen aller Absender. |
-| Meldungen auswerten bis Schweregrad | MaxSeverity | integer | `7` | Meldungen mit höherem Wert (= weniger wichtig) werden ignoriert, siehe Tabelle der Schweregrade. |
+| Meldungen auswerten bis Schweregrad | MaxSeverity | integer | `7` | Meldungen mit höherem Wert (= weniger wichtig) werden ignoriert, siehe Tabelle der Schweregrade. Absender und Schweregrad filtert bereits der Datenfluss: Symcon stellt andere Meldungen der Instanz gar nicht erst zu, das spart Last bei gesprächigen Absendern. |
 | Filter auf den Meldungstext | Filter | string | | Regulärer Ausdruck ohne Begrenzungszeichen, Groß- und Kleinschreibung egal, z.B. `disk\|raid`. Leer = alle Meldungen. |
 | Ins Meldungsprotokoll schreiben bis Schweregrad | LogSeverity | integer | `-1` | `-1` = aus. Sonst werden Meldungen bis zu diesem Schweregrad ins Meldungsprotokoll geschrieben: `0`–`3` als Fehler, `4` als Warnung, `5` als Hinweis, `6`–`7` als Meldung. |
 | Aktionen | Actions | string | `[]` | Liste der Aktionen, siehe unten. |

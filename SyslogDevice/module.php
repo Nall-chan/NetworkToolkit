@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/libs/SyslogConstants.php';
+require_once dirname(__DIR__) . '/libs/Syslog.php';
 
 eval('declare(strict_types=1);namespace SyslogDevice {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
 
@@ -11,6 +12,7 @@ use NetworkToolkit\Syslog\DeviceProperty;
 use NetworkToolkit\Syslog\DeviceVariable;
 use NetworkToolkit\Syslog\Field;
 use NetworkToolkit\Syslog\GUID;
+use NetworkToolkit\Syslog\ReceiveFilter;
 use NetworkToolkit\Syslog\Severity;
 use NetworkToolkit\Syslog\Status;
 
@@ -104,8 +106,7 @@ class SyslogDevice extends IPSModuleStrict
 
         $Host = trim($this->ReadPropertyString(DeviceProperty::Host));
         $this->SetSummary(($Host !== '') ? $Host : $this->Translate('all senders'));
-        // Ohne Absender alle Meldungen, sonst nur die dieser IP-Adresse.
-        $this->SetReceiveDataFilter(($Host !== '') ? '.*"' . Field::Host . '":"' . preg_quote($Host) . '".*' : '');
+        $this->SetReceiveDataFilter(ReceiveFilter::Build($Host, $this->ReadPropertyInteger(DeviceProperty::MaxSeverity)));
 
         if ($this->GetFilterPattern() === false) {
             $this->SetStatus(Status::InvalidFilter);

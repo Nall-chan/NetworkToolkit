@@ -6,6 +6,7 @@ require_once __DIR__ . '/../libs/SyslogConstants.php';
 require_once __DIR__ . '/../libs/Syslog.php';
 
 use NetworkToolkit\Syslog\Parser;
+use NetworkToolkit\Syslog\ReceiveFilter;
 use NetworkToolkit\Syslog\Severity;
 use NetworkToolkit\Syslog\StreamFrame;
 use PHPUnit\Framework\TestCase;
@@ -165,6 +166,29 @@ class SyslogParserTest extends TestCase
         $Message = Parser::Parse("<14>app: Gr\xFC\xDFe", self::Host);
         $this->assertSame('Grüße', $Message->Message);
         $this->assertNotFalse(json_encode($Message->ToArray()));
+    }
+
+    // --- Filter des Syslog Device ---
+
+    public function testReceiveFilter(): void
+    {
+        $this->assertSame('', ReceiveFilter::Build('', 7));
+        $this->assertSame('.*"Host":"192\.0\.2\.10".*', ReceiveFilter::Build(self::Host, 7));
+        $this->assertSame('.*"Severity":[0-4],.*', ReceiveFilter::Build('', 4));
+        $this->assertSame('.*"Host":"192\.0\.2\.10".*"Severity":[0-4],.*', ReceiveFilter::Build(self::Host, 4));
+    }
+
+    public function testReceiveFilterMatchesServerJson(): void
+    {
+        $Filter = '/' . ReceiveFilter::Build(self::Host, 4) . '/';
+        $Json = fn (string $Line, string $Host = self::Host) => json_encode(['DataID' => '{01C8CFE3-F90A-4A40-9066-3E44E4D46B0A}'] + Parser::Parse($Line, $Host)->ToArray());
+        $this->assertSame(1, preg_match($Filter, $Json('<12>app: warning')));
+        $this->assertSame(1, preg_match($Filter, $Json('<8>app: emergency')));
+        $this->assertSame(0, preg_match($Filter, $Json('<134>ReGaHss: Info: Event')));
+        $this->assertSame(0, preg_match($Filter, $Json('<12>app: warning', '192.0.2.20')));
+        // Der Text kann den Filter nicht vortäuschen (Anführungszeichen sind maskiert).
+        $this->assertSame(0, preg_match($Filter, $Json('<14>app: "Severity":1, fake')));
+        $this->assertSame(0, preg_match($Filter, $Json('<14>app: "Host":"192.0.2.10" fake', '192.0.2.20')));
     }
 
     // --- TCP-Rahmung ---
