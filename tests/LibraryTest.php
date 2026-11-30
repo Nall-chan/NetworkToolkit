@@ -50,4 +50,8 @@ class LibraryTest extends TestCaseSymconValidation
     {
         $this->validateModule(__DIR__ . '/../SyslogConfigurator');
     }
+    public function testValidateWebHookReceiver(): void
+    {
+        $this->validateModule(__DIR__ . '/../WebHookReceiver');
+    }
 }

@@ -27,6 +27,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
   - [Syslog Server](#syslog-server)
   - [Syslog Device](#syslog-device)
   - [Syslog Configurator](#syslog-configurator)
+  - [WebHook Receiver](#webhook-receiver)
 - [5. Anhang](#5-anhang)
   - [1. GUID der Module](#1-guid-der-module)
   - [2. Changelog](#2-changelog)
@@ -41,6 +42,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 - Erkennung von Geräten an ihren DHCP- bzw. BOOTP-Anfragen, z.B. für die Anwesenheit von Smartphones.
 - Wecken von Geräten per Wake-on-LAN, mit Anzeige der Erreichbarkeit.
 - Empfang von Syslog-Meldungen (UDP und TCP) von Routern, NAS und anderen Geräten, mit Statusvariablen, Meldungsprotokoll und Aktionen.
+- Empfang von HTTP-Anfragen (Webhooks) über einen WebHook von Symcon und Weitergabe in den Datenfluss, z.B. an einen JSON Decoder.
 
 ## 2. Voraussetzungen
 
@@ -94,6 +96,10 @@ Wertet die Meldungen eines Absenders aus: Statusvariablen, Meldungsprotokoll von
 
 Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
 
+### [WebHook Receiver](WebHookReceiver/README.md)
+
+Nimmt Anfragen an einem WebHook an und gibt sie an untergeordnete Instanzen weiter (z.B. JSON Decoder, Register Variable). Mit Methoden- und IP-Filter, Basic-, Token- oder Bearer-Authentifizierung, HMAC-Signaturprüfung und einstellbarer Antwort.
+
 ## 5. Anhang
 
 ### 1. GUID der Module
@@ -110,6 +116,7 @@ Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
 | Syslog Server | Splitter | SYSLOGSRV | `{3B9D11E1-5D9E-422E-8B87-A6D17A748977}` |
 | Syslog Device | Gerät | SYSLOGDEV | `{78A26FF2-629E-41DB-8276-838CD8E81A04}` |
 | Syslog Configurator | Konfigurator | SYSLOGCONF | `{8EA77FEF-0CAB-42F8-9EF6-3001111D103C}` |
+| WebHook Receiver | I/O | WHR | `{0563CA7F-C90A-41DC-9F18-9F1D5DA1D00C}` |
 
 ### 2. Changelog
 
@@ -128,6 +135,7 @@ Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
 - [Syslog Server](SyslogServer/README.md): Syslog-Meldungen per UDP oder TCP empfangen (RFC 3164, RFC 5424, RFC 6587).
 - [Syslog Device](SyslogDevice/README.md): Meldungen eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
 - [Syslog Configurator](SyslogConfigurator/README.md): Absender anzeigen und Syslog Devices anlegen.
+- [WebHook Receiver](WebHookReceiver/README.md): HTTP-Anfragen über einen WebHook annehmen und in den Datenfluss weitergeben.
 
 **Neue Funktionen und Aktionen**
 
