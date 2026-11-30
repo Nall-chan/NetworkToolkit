@@ -1,0 +1,18 @@
+{
+    "translations": {
+        "de": {
+            "Allowed communities for SNMPv1/v2c (comma separated, empty = all)": "Erlaubte Communities für SNMPv1/v2c (durch Komma getrennt, leer = alle)",
+            "SNMPv3 users": "SNMPv3-Benutzer",
+            "User name": "Benutzername",
+            "Authentication": "Authentifizierung",
+            "Authentication password": "Passwort Authentifizierung",
+            "Encryption": "Verschlüsselung",
+            "Encryption password": "Passwort Verschlüsselung",
+            "None": "Keine",
+            "Passwords need at least 8 characters. Encryption requires authentication. SNMPv3 informs are received but not answered.": "Passwörter brauchen mindestens 8 Zeichen. Verschlüsselung setzt Authentifizierung voraus. SNMPv3-Informs werden empfangen, aber nicht beantwortet.",
+            "Invalid entry in the SNMPv3 users (see debug)": "Ungültiger Eintrag bei den SNMPv3-Benutzern (siehe Debug)",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

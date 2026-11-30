@@ -1,0 +1,25 @@
+{
+    "translations": {
+        "de": {
+            "IP address of the sender (empty = all senders)": "IP-Adresse des Absenders (leer = alle Absender)",
+            "Trap OID, exact or beginning (empty = all traps)": "OID des Traps, genau oder Anfang (leer = alle Traps)",
+            "Write to the message log": "Ins Meldungsprotokoll schreiben",
+            "Off": "Aus",
+            "as message": "als Meldung",
+            "as notification": "als Hinweis",
+            "as warning": "als Warnung",
+            "as error": "als Fehler",
+            "Actions": "Aktionen",
+            "Active": "Aktiv",
+            "Description": "Beschreibung",
+            "Action": "Aktion",
+            "The trap is available to the action as parameters, in scripts as $_IPS['SNMP_TRAPOID'], SNMP_HOST, SNMP_VERSION, SNMP_USER, SNMP_UPTIME, SNMP_ENTERPRISE and SNMP_VARIABLES (JSON).": "Der Trap steht der Aktion als Parameter zur Verfügung, in Skripten als $_IPS['SNMP_TRAPOID'], SNMP_HOST, SNMP_VERSION, SNMP_USER, SNMP_UPTIME, SNMP_ENTERPRISE und SNMP_VARIABLES (JSON).",
+            "Last trap": "Letzter Trap",
+            "Variables of last trap": "Variablen des letzten Traps",
+            "Time of last trap": "Zeitpunkt des letzten Traps",
+            "all senders": "alle Absender",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

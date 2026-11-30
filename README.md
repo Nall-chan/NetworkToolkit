@@ -28,6 +28,9 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
   - [Syslog Device](#syslog-device)
   - [Syslog Configurator](#syslog-configurator)
   - [WebHook Receiver](#webhook-receiver)
+  - [SNMP Trap Server](#snmp-trap-server)
+  - [SNMP Trap Device](#snmp-trap-device)
+  - [SNMP Trap Configurator](#snmp-trap-configurator)
 - [5. Anhang](#5-anhang)
   - [1. GUID der Module](#1-guid-der-module)
   - [2. Changelog](#2-changelog)
@@ -43,6 +46,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 - Wecken von Geräten per Wake-on-LAN, mit Anzeige der Erreichbarkeit.
 - Empfang von Syslog-Meldungen (UDP und TCP) von Routern, NAS und anderen Geräten, mit Statusvariablen, Meldungsprotokoll und Aktionen.
 - Empfang von HTTP-Anfragen (Webhooks) über einen WebHook von Symcon und Weitergabe in den Datenfluss, z.B. an einen JSON Decoder.
+- Empfang von SNMP-Traps (v1, v2c und v3 mit Authentifizierung und Verschlüsselung), mit Statusvariablen, Meldungsprotokoll und Aktionen.
 
 ## 2. Voraussetzungen
 
@@ -100,6 +104,18 @@ Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
 
 Nimmt Anfragen an einem WebHook an und gibt sie an untergeordnete Instanzen weiter (z.B. JSON Decoder, Register Variable). Mit Methoden- und IP-Filter, Basic-, Token- oder Bearer-Authentifizierung, HMAC-Signaturprüfung und einstellbarer Antwort.
 
+### [SNMP Trap Server](SNMPTrapServer/README.md)
+
+Empfängt SNMP-Traps und -Informs (v1, v2c, v3 mit MD5/SHA-1/SHA-2 und DES/AES) über einen UDP Socket und verteilt sie an SNMP Trap Devices.
+
+### [SNMP Trap Device](SNMPTrapDevice/README.md)
+
+Wertet die Traps eines Absenders aus, optional gefiltert nach Trap-OID: Statusvariablen, Meldungsprotokoll und eine Liste von Aktionen, denen der Trap mitgegeben wird.
+
+### [SNMP Trap Configurator](SNMPTrapConfigurator/README.md)
+
+Zeigt die Absender eines SNMP Trap Server und legt dafür SNMP Trap Devices an.
+
 ## 5. Anhang
 
 ### 1. GUID der Module
@@ -117,6 +133,9 @@ Nimmt Anfragen an einem WebHook an und gibt sie an untergeordnete Instanzen weit
 | Syslog Device | Gerät | SYSLOGDEV | `{78A26FF2-629E-41DB-8276-838CD8E81A04}` |
 | Syslog Configurator | Konfigurator | SYSLOGCONF | `{8EA77FEF-0CAB-42F8-9EF6-3001111D103C}` |
 | WebHook Receiver | I/O | WHR | `{0563CA7F-C90A-41DC-9F18-9F1D5DA1D00C}` |
+| SNMP Trap Server | Splitter | SNMPTRAPSRV | `{1DCECA75-1DEE-4A83-A904-C6D932B09969}` |
+| SNMP Trap Device | Gerät | SNMPTRAPDEV | `{D9DEDACB-F23A-4221-85AB-4C2537FDE026}` |
+| SNMP Trap Configurator | Konfigurator | SNMPTRAPCONF | `{51435FFD-7090-44AD-B805-E249D194C265}` |
 
 ### 2. Changelog
 
@@ -136,6 +155,9 @@ Nimmt Anfragen an einem WebHook an und gibt sie an untergeordnete Instanzen weit
 - [Syslog Device](SyslogDevice/README.md): Meldungen eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
 - [Syslog Configurator](SyslogConfigurator/README.md): Absender anzeigen und Syslog Devices anlegen.
 - [WebHook Receiver](WebHookReceiver/README.md): HTTP-Anfragen über einen WebHook annehmen und in den Datenfluss weitergeben.
+- [SNMP Trap Server](SNMPTrapServer/README.md): SNMP-Traps v1, v2c und v3 empfangen, Informs (v1/v2c) beantworten.
+- [SNMP Trap Device](SNMPTrapDevice/README.md): Traps eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
+- [SNMP Trap Configurator](SNMPTrapConfigurator/README.md): Absender anzeigen und SNMP Trap Devices anlegen.
 
 **Neue Funktionen und Aktionen**
 

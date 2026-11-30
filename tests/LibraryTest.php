@@ -54,4 +54,16 @@ class LibraryTest extends TestCaseSymconValidation
     {
         $this->validateModule(__DIR__ . '/../WebHookReceiver');
     }
+    public function testValidateSNMPTrapServer(): void
+    {
+        $this->validateModule(__DIR__ . '/../SNMPTrapServer');
+    }
+    public function testValidateSNMPTrapDevice(): void
+    {
+        $this->validateModule(__DIR__ . '/../SNMPTrapDevice');
+    }
+    public function testValidateSNMPTrapConfigurator(): void
+    {
+        $this->validateModule(__DIR__ . '/../SNMPTrapConfigurator');
+    }
 }

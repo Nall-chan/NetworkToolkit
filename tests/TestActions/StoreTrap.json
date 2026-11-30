@@ -1,0 +1,14 @@
+{
+    "id": "{6B2D4F81-3C5E-4A79-9D10-2E8F7A6C5B43}",
+    "caption": "Test: store snmp trap",
+    "form": [],
+    "action": "SetValueString($_IPS['TARGET'], $_IPS['SNMP_HOST'] . '|' . $_IPS['SNMP_VERSION'] . '|' . $_IPS['SNMP_TRAPOID'] . '|' . $_IPS['SNMP_UPTIME'] . '|' . $_IPS['SNMP_VARIABLES']);",
+    "restrictions": {
+        "objectType": [2],
+        "variableType": [3]
+    },
+    "priority": 0,
+    "category": "target",
+    "locale": {},
+    "format": "Store snmp trap"
+}

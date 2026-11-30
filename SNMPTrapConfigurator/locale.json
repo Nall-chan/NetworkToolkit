@@ -1,0 +1,17 @@
+{
+    "translations": {
+        "de": {
+            "Senders": "Absender",
+            "IP address": "IP-Adresse",
+            "Name": "Name",
+            "Version": "Version",
+            "User": "Benutzer",
+            "Last trap": "Letzter Trap",
+            "Traps": "Traps",
+            "Last seen": "Zuletzt gesehen",
+            "Senders appear as soon as they send a trap. The list is kept until Symcon restarts.": "Absender erscheinen, sobald sie einen Trap senden. Die Liste bleibt bis zum Neustart von Symcon erhalten.",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

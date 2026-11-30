@@ -1,0 +1,18 @@
+{
+    "id": "{51435FFD-7090-44AD-B805-E249D194C265}",
+    "name": "SNMP Trap Configurator",
+    "type": 4,
+    "vendor": "",
+    "aliases": [
+        "SNMP Trap Konfigurator"
+    ],
+    "parentRequirements": [
+        "{2DDFC474-9E08-461C-AC22-FBAA6A1F2DB1}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{12A49693-B916-4E17-B669-C60861E01DDD}"
+    ],
+    "prefix": "SNMPTRAPCONF",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}

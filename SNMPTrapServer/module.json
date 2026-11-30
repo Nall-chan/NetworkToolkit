@@ -1,0 +1,22 @@
+{
+    "id": "{1DCECA75-1DEE-4A83-A904-C6D932B09969}",
+    "name": "SNMP Trap Server",
+    "type": 2,
+    "vendor": "",
+    "aliases": [
+        "SNMP Trap Empfänger",
+        "SNMP Trap Receiver"
+    ],
+    "parentRequirements": [
+        "{8E4D9B23-E0F2-1E05-41D8-C21EA53B8706}"
+    ],
+    "childRequirements": [
+        "{12A49693-B916-4E17-B669-C60861E01DDD}"
+    ],
+    "implemented": [
+        "{9082C662-7864-D5CA-863F-53999200D897}",
+        "{2DDFC474-9E08-461C-AC22-FBAA6A1F2DB1}"
+    ],
+    "prefix": "SNMPTRAPSRV",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}
