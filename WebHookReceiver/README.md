@@ -50,6 +50,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **WebHook Receiver** zu finden. Jede Instanz stellt genau einen Hook bereit. Die gewünschten Instanzen (z.B. JSON Decoder) werden als untergeordnete Instanzen angelegt bzw. verbunden.
 
+![Konfiguration](imgs/config.png)
+
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | Name des Hooks | Hook | string | | Ergibt die Adresse `/hook/<Name>`. Buchstaben, Ziffern, `_`, `.` und `-`. Unterpfade wie `/hook/<Name>/kueche` kommen ebenfalls an. |

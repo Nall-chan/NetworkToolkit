@@ -47,6 +47,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **HTTP Request Splitter** zu finden. Er wird unter einem HTTP Server oder WebHook Receiver angelegt, die gewünschten Instanzen (z.B. JSON Decoder) darunter.
 
+![Konfiguration](imgs/config.png)
+
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | Pfad | Path | string | | z.B. `/wetter`, Groß- und Kleinschreibung egal. Leer = alle Pfade. Beim WebHook Receiver ist es der Pfad nach `/hook/<Name>`. |

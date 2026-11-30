@@ -50,6 +50,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **Wake On LAN** zu finden. Für jedes Gerät wird eine eigene Instanz angelegt. Symcon verbindet sie mit dem UDP Socket auf Port 67 (Rundruf erlaubt, Adresse wiederverwendbar), den auch DHCP Sniffer und [DHCP Configurator](../DHCPConfigurator/README.md) nutzen.
 
+![Konfiguration](imgs/config.png)
+
 > [!TIP]
 > Bequemer ist das Anlegen über den [DHCP Configurator](../DHCPConfigurator/README.md): Er listet alle Geräte, die eine IP-Adresse angefragt haben, mit MAC-Adresse und Hostname.
 

@@ -45,6 +45,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **Syslog Configurator** zu finden. Er wird mit einem Syslog Server verbunden und hat keine Eigenschaften. Die Zusammenfassung zeigt Protokoll und Port des Syslog Server, z.B. `UDP 514`.
 
+![Konfiguration](imgs/config.png)
+
 ## 5. Statusvariablen
 
 Der Konfigurator hat keine Statusvariablen.

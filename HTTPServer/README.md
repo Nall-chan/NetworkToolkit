@@ -49,6 +49,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **HTTP Server** zu finden. Beim Anlegen schlägt die Konsole einen Server Socket auf Port 8080 vor. Port und SSL/TLS werden im Server Socket eingestellt.
 
+![Konfiguration](imgs/config.png)
+
 Die Eigenschaften sind dieselben wie beim [WebHook Receiver](../WebHookReceiver/README.md#4-einrichten-der-instanzen-in-symcon), ohne den Namen des Hooks: Daten für einfache Kinder (`Payload`), erlaubte Methoden, erlaubte Absender, Authentifizierung, HMAC-Signatur und Antwort. Der Pfad der Anfrage (z.B. `/wetter/garten`) wird an die Kinder weitergegeben; bei Token im Pfad steht das Token vor dem Pfad (`/<Token>/wetter`).
 
 | Status | Bedeutung |

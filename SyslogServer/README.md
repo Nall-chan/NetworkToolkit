@@ -44,6 +44,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **Syslog Server** zu finden. Beim Anlegen bietet die Konsole einen UDP Socket oder einen Server Socket (TCP) an, jeweils mit Port 514 vorgeschlagen. Für UDP und TCP gleichzeitig werden zwei Syslog Server angelegt.
 
+![Konfiguration](imgs/config.png)
+
 > [!IMPORTANT]
 > Der UDP Socket muss auf der Adresse lauschen, an die die Geräte senden. `0.0.0.0` (alle Schnittstellen) ist vorgeschlagen. Ist eine bestimmte Adresse eingetragen, kommen Meldungen an andere Adressen von Symcon (z.B. `127.0.0.1`) nicht an.
 

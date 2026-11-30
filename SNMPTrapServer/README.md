@@ -52,6 +52,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **SNMP Trap Server** zu finden. Beim Anlegen schlägt die Konsole einen UDP Socket auf Port 162 für alle Schnittstellen (`0.0.0.0`) vor.
 
+![Konfiguration](imgs/config.png)
+
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | Erlaubte Communities | Communities | string | | SNMPv1/v2c: erlaubte Communities, durch Komma getrennt. Leer = alle. |

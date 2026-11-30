@@ -46,6 +46,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **DHCP Configurator** zu finden. Symcon verbindet es mit dem UDP Socket auf Port 67, den auch DHCP Sniffer und Wake On LAN nutzen.
 
+![Konfiguration](imgs/config.png)
+
 Der Konfigurator hat keine Eigenschaften. Im Formular steht je erkanntem Gerät eine Zeile mit MAC-Adresse, IP-Adresse, Herstellerkennung und Zeitpunkt. Darunter liegen drei Zeilen, **Wake On LAN**, **DHCP Sniffer** und **Network Presence**, über die sich die Instanzen unabhängig voneinander anlegen lassen.
 
 Network Presence ist erst anlegbar, wenn es für das Gerät einen DHCP Sniffer oder ein Wake On LAN gibt (danach das Formular neu öffnen): Deren Variablen **Anfrage empfangen** bzw. **Letzte Adressanfrage** werden als Quellen eingetragen, der Ping auf die zuletzt angefragte IP-Adresse. Weitere Quellen (z.B. Syslog vom Access Point) werden danach in der Instanz ergänzt; der Konfigurator zeigt die Zeile dann grau, weil die Konfiguration vom Vorschlag abweicht. Eine vorhandene Network-Presence-Instanz wird erkannt, wenn sie eine dieser Variablen beobachtet. **Liste leeren** löscht die gemerkten Geräte, vorhandene Instanzen bleiben in der Liste.

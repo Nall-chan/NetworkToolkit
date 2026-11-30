@@ -44,6 +44,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **SNMP Trap Device** zu finden. Bequemer ist das Anlegen über den [SNMP Trap Configurator](../SNMPTrapConfigurator/README.md).
 
+![Konfiguration](imgs/config.png)
+
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | IP-Adresse des Absenders | Host | string | | Leer = Traps aller Absender. |

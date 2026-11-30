@@ -44,6 +44,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **Syslog Device** zu finden. Bequemer ist das Anlegen über den [Syslog Configurator](../SyslogConfigurator/README.md), der die Absender mit ihren letzten Meldungen zeigt.
 
+![Konfiguration](imgs/config.png)
+
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | IP-Adresse des Absenders | Host | string | | Nur Meldungen dieser IP-Adresse. Leer = Meldungen aller Absender. |

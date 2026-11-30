@@ -45,6 +45,8 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **SNMP Trap Configurator** zu finden. Er wird mit einem SNMP Trap Server verbunden und hat keine Eigenschaften. Die Zusammenfassung zeigt den Port des UDP Socket, z.B. `UDP 162`.
 
+![Konfiguration](imgs/config.png)
+
 ## 5. Statusvariablen
 
 Der Konfigurator hat keine Statusvariablen.
