@@ -1,0 +1,41 @@
+{
+    "translations": {
+        "de": {
+            "IP address of the sender (empty = all senders)": "IP-Adresse des Absenders (leer = alle Absender)",
+            "Evaluate messages up to severity": "Meldungen auswerten bis Schweregrad",
+            "Filter on message text (regular expression, empty = all)": "Filter auf den Meldungstext (regulärer Ausdruck, leer = alle)",
+            "Write to the message log up to severity": "Ins Meldungsprotokoll schreiben bis Schweregrad",
+            "Off": "Aus",
+            "Actions": "Aktionen",
+            "Active": "Aktiv",
+            "Description": "Beschreibung",
+            "Up to severity": "Bis Schweregrad",
+            "Action": "Aktion",
+            "The message is available to the action as parameters, in scripts as $_IPS['SYSLOG_MESSAGE'], SYSLOG_HOST, SYSLOG_HOSTNAME, SYSLOG_SEVERITY, SYSLOG_FACILITY, SYSLOG_APPNAME, SYSLOG_PROCID, SYSLOG_MSGID and SYSLOG_TIMESTAMP.": "Die Meldung steht der Aktion als Parameter zur Verfügung, in Skripten als $_IPS['SYSLOG_MESSAGE'], SYSLOG_HOST, SYSLOG_HOSTNAME, SYSLOG_SEVERITY, SYSLOG_FACILITY, SYSLOG_APPNAME, SYSLOG_PROCID, SYSLOG_MSGID und SYSLOG_TIMESTAMP.",
+            "Invalid regular expression in the filter": "Ungültiger regulärer Ausdruck im Filter",
+            "Last message": "Letzte Meldung",
+            "Severity": "Schweregrad",
+            "Program": "Programm",
+            "Time of last message": "Zeitpunkt der letzten Meldung",
+            "all senders": "alle Absender",
+            "Emergency": "Notfall",
+            "0 - Emergency": "0 - Notfall",
+            "Alert": "Alarm",
+            "1 - Alert": "1 - Alarm",
+            "Critical": "Kritisch",
+            "2 - Critical": "2 - Kritisch",
+            "Error": "Fehler",
+            "3 - Error": "3 - Fehler",
+            "Warning": "Warnung",
+            "4 - Warning": "4 - Warnung",
+            "Notice": "Hinweis",
+            "5 - Notice": "5 - Hinweis",
+            "Informational": "Information",
+            "6 - Informational": "6 - Information",
+            "Debug": "Debug",
+            "7 - Debug": "7 - Debug",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

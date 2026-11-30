@@ -1,0 +1,14 @@
+{
+    "id": "{5A4C2E1F-9B7D-4E3A-8C6F-1D2B3A4C5E6F}",
+    "caption": "Test: store syslog message",
+    "form": [],
+    "action": "SetValueString($_IPS['TARGET'], $_IPS['SYSLOG_HOST'] . '|' . $_IPS['SYSLOG_SEVERITY'] . '|' . $_IPS['SYSLOG_APPNAME'] . '|' . $_IPS['SYSLOG_MESSAGE']);",
+    "restrictions": {
+        "objectType": [2],
+        "variableType": [3]
+    },
+    "priority": 0,
+    "category": "target",
+    "locale": {},
+    "format": "Store syslog message"
+}

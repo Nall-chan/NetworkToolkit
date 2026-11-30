@@ -1,0 +1,20 @@
+{
+    "id": "{69028A70-E4E3-44C3-8285-E66D4DCBCD46}",
+    "name": "Wake On LAN",
+    "type": 3,
+    "vendor": "",
+    "aliases": [
+        "Wake-on-LAN",
+        "WOL",
+        "Magic Packet"
+    ],
+    "parentRequirements": [
+        "{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{018EF6B5-AB94-40C6-AA53-46943E824ACF}"
+    ],
+    "prefix": "WOL",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}

@@ -22,6 +22,11 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
   - [Client Splitter](#client-splitter)
   - [WebHook Reverse Proxy](#webhook-reverse-proxy)
   - [DHCP Sniffer](#dhcp-sniffer)
+  - [Wake On LAN](#wake-on-lan)
+  - [DHCP Configurator](#dhcp-configurator)
+  - [Syslog Server](#syslog-server)
+  - [Syslog Device](#syslog-device)
+  - [Syslog Configurator](#syslog-configurator)
 - [5. Anhang](#5-anhang)
   - [1. GUID der Module](#1-guid-der-module)
   - [2. Changelog](#2-changelog)
@@ -34,6 +39,8 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 - Aufteilung der Daten eines Server Socket oder WebSocket Server nach der IP-Adresse der Clients.
 - Bereitstellung von Dateien aus dem Datenverzeichnis von Symcon und von Inhalten anderer Server über WebHooks, als Ersatz für den alten `user`-Ordner, mit optionaler Authentifizierung.
 - Erkennung von Geräten an ihren DHCP- bzw. BOOTP-Anfragen, z.B. für die Anwesenheit von Smartphones.
+- Wecken von Geräten per Wake-on-LAN, mit Anzeige der Erreichbarkeit.
+- Empfang von Syslog-Meldungen (UDP und TCP) von Routern, NAS und anderen Geräten, mit Statusvariablen, Meldungsprotokoll und Aktionen.
 
 ## 2. Voraussetzungen
 
@@ -67,6 +74,26 @@ Liefert Dateien aus den Ordnern `user` und `HookProxy` im Datenverzeichnis von S
 
 Setzt eine Statusvariable, sobald ein Gerät mit der eingetragenen MAC-Adresse per DHCP oder BOOTP nach einer IP-Adresse fragt.
 
+### [Wake On LAN](WakeOnLan/README.md)
+
+Weckt ein Gerät per Magic Packet, zeigt per Ping, ob es erreichbar ist, und erkennt, wann es eine IP-Adresse anfragt.
+
+### [DHCP Configurator](DHCPConfigurator/README.md)
+
+Listet alle Geräte, die per DHCP oder BOOTP eine IP-Adresse angefragt haben, und legt dafür Wake-On-LAN- oder DHCP-Sniffer-Instanzen an.
+
+### [Syslog Server](SyslogServer/README.md)
+
+Empfängt Syslog-Meldungen (RFC 3164 und RFC 5424) per UDP oder TCP und verteilt sie an Syslog Devices.
+
+### [Syslog Device](SyslogDevice/README.md)
+
+Wertet die Meldungen eines Absenders aus: Statusvariablen, Meldungsprotokoll von Symcon und eine Liste von Aktionen, denen die Meldung mitgegeben wird.
+
+### [Syslog Configurator](SyslogConfigurator/README.md)
+
+Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
+
 ## 5. Anhang
 
 ### 1. GUID der Module
@@ -78,6 +105,11 @@ Setzt eine Statusvariable, sobald ein Gerät mit der eingetragenen MAC-Adresse p
 | Client Splitter | Splitter | WSC | `{7A107D38-75ED-47CB-83F9-F41228CAEEFA}` |
 | WebHook Reverse Proxy | Kern | HOOKPROXY | `{26E5D8BC-8117-4DFB-9E85-66BB30F1CF95}` |
 | DHCP Sniffer | Gerät | DHCP | `{E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976}` |
+| Wake On LAN | Gerät | WOL | `{69028A70-E4E3-44C3-8285-E66D4DCBCD46}` |
+| DHCP Configurator | Konfigurator | DHCPCONF | `{AD2213EC-C851-4588-A89B-55016B23E167}` |
+| Syslog Server | Splitter | SYSLOGSRV | `{3B9D11E1-5D9E-422E-8B87-A6D17A748977}` |
+| Syslog Device | Gerät | SYSLOGDEV | `{78A26FF2-629E-41DB-8276-838CD8E81A04}` |
+| Syslog Configurator | Konfigurator | SYSLOGCONF | `{8EA77FEF-0CAB-42F8-9EF6-3001111D103C}` |
 
 ### 2. Changelog
 
@@ -89,6 +121,18 @@ Setzt eine Statusvariable, sobald ein Gerät mit der eingetragenen MAC-Adresse p
 > - Voraussetzung ist jetzt Symcon ab Version 9.0.
 > - Das Repository heißt jetzt `https://github.com/Nall-chan/NetworkToolkit`. Wer die Library über `Kern Instanzen` → `Modules` mit der alten Adresse eingebunden hat, sollte die Adresse anpassen.
 
+**Neue Module**
+
+- [Wake On LAN](WakeOnLan/README.md): Gerät per Magic Packet wecken, Erreichbarkeit per Ping, Erkennung der DHCP-Anfragen.
+- [DHCP Configurator](DHCPConfigurator/README.md): Geräte aus ihren DHCP-Anfragen erkennen und Wake-On-LAN- oder DHCP-Sniffer-Instanzen anlegen.
+- [Syslog Server](SyslogServer/README.md): Syslog-Meldungen per UDP oder TCP empfangen (RFC 3164, RFC 5424, RFC 6587).
+- [Syslog Device](SyslogDevice/README.md): Meldungen eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
+- [Syslog Configurator](SyslogConfigurator/README.md): Absender anzeigen und Syslog Devices anlegen.
+
+**Neue Funktionen und Aktionen**
+
+- Wake On LAN: `WOL_Wake`.
+
 **Geändertes Verhalten**
 
 - Der WebSocket Server heißt in der Modulliste jetzt korrekt **WebSocket Server**.
@@ -97,6 +141,7 @@ Setzt eine Statusvariable, sobald ein Gerät mit der eingetragenen MAC-Adresse p
 - DHCP Sniffer: Ohne eingetragene MAC-Adresse zeigt die Instanz Status 104 (inaktiv) statt 102. Die Zusammenfassung zeigt die MAC-Adresse.
 - DHCP Sniffer: Neu angelegte Statusvariablen erhalten übersetzte Namen (`Anfrage empfangen`, `Anfrage-Impuls`, `Anfrage-Wechsel`). Bestehende Variablen behalten ihren Namen.
 - DHCP Sniffer: Das Formular weist darauf hin, dass ein Wechsel der Statusvariable die bisherige Variable löscht.
+- DHCP Sniffer: Weitere Instanzen nutzen den vorhandenen UDP Socket auf Port 67, bisher bot die Konsole dafür nur einen neuen Socket an.
 
 **Fehlerbehebungen**
 

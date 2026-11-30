@@ -1,0 +1,10 @@
+{
+    "translations": {
+        "de": {
+            "Receives syslog messages via the parent UDP socket or server socket (TCP) and distributes them to Syslog Devices.": "Empfängt Syslog-Meldungen über den übergeordneten UDP Socket oder Server Socket (TCP) und verteilt sie an die Syslog Devices.",
+            "Set up the senders with the Syslog Configurator.": "Die Absender werden mit dem Syslog Configurator eingerichtet.",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

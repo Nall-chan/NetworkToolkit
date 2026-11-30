@@ -28,19 +28,6 @@ class Property
 }
 
 /**
- * Werte der Eigenschaft Protocol.
- */
-class Protocol
-{
-    /** Nur DHCP */
-    public const DHCP = 0;
-    /** Nur BOOTP */
-    public const BOOTP = 1;
-    /** DHCP und BOOTP */
-    public const Both = 2;
-}
-
-/**
  * Werte der Eigenschaft Action.
  */
 class Action

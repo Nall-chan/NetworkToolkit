@@ -30,4 +30,24 @@ class LibraryTest extends TestCaseSymconValidation
     {
         $this->validateModule(__DIR__ . '/../WebSocketServerIfTest');
     }
+    public function testValidateWakeOnLan(): void
+    {
+        $this->validateModule(__DIR__ . '/../WakeOnLan');
+    }
+    public function testValidateDHCPConfigurator(): void
+    {
+        $this->validateModule(__DIR__ . '/../DHCPConfigurator');
+    }
+    public function testValidateSyslogServer(): void
+    {
+        $this->validateModule(__DIR__ . '/../SyslogServer');
+    }
+    public function testValidateSyslogDevice(): void
+    {
+        $this->validateModule(__DIR__ . '/../SyslogDevice');
+    }
+    public function testValidateSyslogConfigurator(): void
+    {
+        $this->validateModule(__DIR__ . '/../SyslogConfigurator');
+    }
 }

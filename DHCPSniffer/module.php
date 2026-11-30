@@ -9,12 +9,12 @@ eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dir
 eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
 eval('declare(strict_types=1);namespace DHCPSniffer {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/SemaphoreHelper.php') . '}');
 
+use NetworkToolkit\DHCP\Mac;
+use NetworkToolkit\DHCP\Packet;
+use NetworkToolkit\DHCP\Protocol;
 use NetworkToolkit\DHCPSniffer\Action;
 use NetworkToolkit\DHCPSniffer\Locks;
-use NetworkToolkit\DHCPSniffer\Mac;
-use NetworkToolkit\DHCPSniffer\Packet;
 use NetworkToolkit\DHCPSniffer\Property;
-use NetworkToolkit\DHCPSniffer\Protocol;
 use NetworkToolkit\DHCPSniffer\Status;
 use NetworkToolkit\DHCPSniffer\Timing;
 use NetworkToolkit\DHCPSniffer\Variables;
@@ -63,7 +63,7 @@ class DHCPSniffer extends IPSModuleStrict
     {
         return
         '{
-            "type" : "require",
+            "type" : "connect",
             "modules": [
                 {
                     "moduleID" : "{82347F20-F541-41E1-AC5B-A636FD3AE2D8}",

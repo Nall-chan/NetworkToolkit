@@ -1,0 +1,18 @@
+{
+    "id": "{78A26FF2-629E-41DB-8276-838CD8E81A04}",
+    "name": "Syslog Device",
+    "type": 3,
+    "vendor": "",
+    "aliases": [
+        "Syslog Gerät"
+    ],
+    "parentRequirements": [
+        "{065CE25B-3BD3-45A6-9E58-BFEBF8499CA4}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{01C8CFE3-F90A-4A40-9066-3E44E4D46B0A}"
+    ],
+    "prefix": "SYSLOGDEV",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}

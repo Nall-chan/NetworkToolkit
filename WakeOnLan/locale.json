@@ -1,0 +1,25 @@
+{
+    "translations": {
+        "de": {
+            "MAC address of the device": "MAC-Adresse des Geräts",
+            "Target address (broadcast)": "Zieladresse (Broadcast)",
+            "Port": "Port",
+            "Reachability (ping)": "Erreichbarkeit (Ping)",
+            "Interval (0 = off)": "Intervall (0 = aus)",
+            "seconds": "Sekunden",
+            "Address for ping (empty = last IP seen via DHCP)": "Adresse für den Ping (leer = zuletzt per DHCP gesehene IP)",
+            "Wake up": "Aufwecken",
+            "Reachable": "Erreichbar",
+            "Offline": "Offline",
+            "Online": "Online",
+            "Last address request": "Letzte Adressanfrage",
+            "IP address": "IP-Adresse",
+            "Invalid MAC address": "Ungültige MAC-Adresse",
+            "Invalid target address": "Ungültige Zieladresse",
+            "No valid MAC address configured": "Keine gültige MAC-Adresse eingetragen",
+            "Magic packet could not be sent: %s": "Magic Packet konnte nicht gesendet werden: %s",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

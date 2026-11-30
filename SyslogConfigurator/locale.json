@@ -1,0 +1,17 @@
+{
+    "translations": {
+        "de": {
+            "Senders": "Absender",
+            "IP address": "IP-Adresse",
+            "Name": "Name",
+            "Program": "Programm",
+            "Messages": "Meldungen",
+            "Last message": "Letzte Meldung",
+            "Last seen": "Zuletzt gesehen",
+            "Senders appear as soon as they send a message. The list is kept until Symcon restarts.": "Absender erscheinen, sobald sie eine Meldung senden. Die Liste bleibt bis zum Neustart von Symcon erhalten.",
+            "Syslog Device": "Syslog Device",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

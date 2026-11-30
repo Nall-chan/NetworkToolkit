@@ -6,10 +6,10 @@ include_once __DIR__ . '/stubs/autoload.php';
 require_once __DIR__ . '/../libs/DHCPSnifferConstants.php';
 require_once __DIR__ . '/../libs/DHCP.php';
 
-use NetworkToolkit\DHCPSniffer\Mac;
-use NetworkToolkit\DHCPSniffer\MessageType;
-use NetworkToolkit\DHCPSniffer\Packet;
-use NetworkToolkit\DHCPSniffer\Protocol;
+use NetworkToolkit\DHCP\Mac;
+use NetworkToolkit\DHCP\MessageType;
+use NetworkToolkit\DHCP\Packet;
+use NetworkToolkit\DHCP\Protocol;
 use PHPUnit\Framework\TestCase;
 
 /**

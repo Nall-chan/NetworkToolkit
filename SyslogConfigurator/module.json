@@ -1,0 +1,18 @@
+{
+    "id": "{8EA77FEF-0CAB-42F8-9EF6-3001111D103C}",
+    "name": "Syslog Configurator",
+    "type": 4,
+    "vendor": "",
+    "aliases": [
+        "Syslog Konfigurator"
+    ],
+    "parentRequirements": [
+        "{065CE25B-3BD3-45A6-9E58-BFEBF8499CA4}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{01C8CFE3-F90A-4A40-9066-3E44E4D46B0A}"
+    ],
+    "prefix": "SYSLOGCONF",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}

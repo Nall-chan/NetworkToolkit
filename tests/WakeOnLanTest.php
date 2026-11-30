@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+include_once __DIR__ . '/stubs/autoload.php';
+require_once __DIR__ . '/../libs/DHCP.php';
+require_once __DIR__ . '/../libs/WakeOnLan.php';
+
+use NetworkToolkit\WakeOnLan\MagicPacket;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Tests von Wake-on-LAN und DHCP Konfigurator (Stubs, ohne Netzwerkzugriff).
+ */
+class WakeOnLanTest extends TestCase
+{
+    private const WakeOnLanID = '{69028A70-E4E3-44C3-8285-E66D4DCBCD46}';
+    private const ConfiguratorID = '{AD2213EC-C851-4588-A89B-55016B23E167}';
+    private const SnifferID = '{E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976}';
+    private const Mac = '021122334455';
+    private const MacInput = '02:11:22:33:44:55';
+
+    public function setUp(): void
+    {
+        IPS\Kernel::reset();
+        IPS\ModuleLoader::loadLibrary(__DIR__ . '/../library.json');
+        parent::setUp();
+    }
+
+    // --- Magic Packet ---
+
+    public function testMagicPacket(): void
+    {
+        $Packet = MagicPacket::Build(self::Mac);
+        $this->assertSame(102, strlen($Packet));
+        $this->assertSame(str_repeat('FF', 6) . str_repeat(self::Mac, 16), strtoupper(bin2hex($Packet)));
+    }
+
+    public function testTargetValidation(): void
+    {
+        $this->assertTrue(MagicPacket::IsValidTarget('255.255.255.255'));
+        $this->assertTrue(MagicPacket::IsValidTarget('192.168.1.255'));
+        $this->assertFalse(MagicPacket::IsValidTarget('192.168.1'));
+        $this->assertFalse(MagicPacket::IsValidTarget('ff02::1'));
+        $this->assertFalse(MagicPacket::IsValidTarget('pc.local'));
+    }
+
+    // --- Wake-on-LAN ---
+
+    public function testInstanceFunctionDoesNotCollideWithPhp(): void
+    {
+        // Die Stubs legen WOL_Wake selbst an, eine echte Kollision wäre eine interne PHP-Funktion.
+        $this->assertFalse(function_exists('wol_wake') && (new ReflectionFunction('wol_wake'))->isInternal());
+    }
+
+    public function testStatusAndVariables(): void
+    {
+        $Iid = IPS_CreateInstance(self::WakeOnLanID);
+        $this->assertSame(IS_INACTIVE, IPS_GetInstance($Iid)['InstanceStatus']);
+        $this->Configure($Iid, ['Address' => 'xx']);
+        $this->assertSame(201, IPS_GetInstance($Iid)['InstanceStatus']);
+        $this->Configure($Iid, ['Address' => self::MacInput, 'Target' => '192.168.1']);
+        $this->assertSame(202, IPS_GetInstance($Iid)['InstanceStatus']);
+        $this->Configure($Iid, ['Target' => '192.168.1.255']);
+        $this->assertSame(IS_ACTIVE, IPS_GetInstance($Iid)['InstanceStatus']);
+        $this->assertSame(self::MacInput, IPS_GetObject($Iid)['ObjectSummary']);
+        $this->assertSame(['IP', 'LAST_REQUEST', 'REACHABLE', 'WAKE'], $this->Idents($Iid));
+        $this->Configure($Iid, ['PingInterval' => 0]);
+        $this->assertSame(['IP', 'LAST_REQUEST', 'WAKE'], $this->Idents($Iid));
+    }
+
+    public function testDhcpRequestUpdatesVariables(): void
+    {
+        $Iid = IPS_CreateInstance(self::WakeOnLanID);
+        $this->Configure($Iid, ['Address' => self::MacInput]);
+        $Intf = IPS\InstanceManager::getInstanceInterface($Iid);
+        $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60')));
+        $this->assertSame('192.168.1.60', GetValue(IPS_GetObjectIDByIdent('IP', $Iid)));
+        $this->assertTrue(GetValue(IPS_GetObjectIDByIdent('REACHABLE', $Iid)));
+        $this->assertGreaterThan(time() - 5, GetValue(IPS_GetObjectIDByIdent('LAST_REQUEST', $Iid)));
+        // Fremdes Gerät ändert nichts.
+        $Intf->ReceiveData(self::Json(self::Request('AABBCCDDEEFF', '192.168.1.99')));
+        $this->assertSame('192.168.1.60', GetValue(IPS_GetObjectIDByIdent('IP', $Iid)));
+    }
+
+    public function testWakeWithoutMacFails(): void
+    {
+        $Iid = IPS_CreateInstance(self::WakeOnLanID);
+        $Intf = IPS\InstanceManager::getInstanceInterface($Iid);
+        $this->expectOutputString($Intf->Translate('No valid MAC address configured') . PHP_EOL);
+        $this->assertFalse($Intf->Wake());
+    }
+
+    // --- DHCP Konfigurator ---
+
+    public function testConfiguratorCollectsDevices(): void
+    {
+        $Iid = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Iid);
+        $Intf = IPS\InstanceManager::getInstanceInterface($Iid);
+        $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60', 'pc-buero')));
+        $Intf->ReceiveData(self::Json(self::Request('AABBCCDDEEFF', '192.168.1.70')));
+        $Values = $this->ConfiguratorValues($Iid);
+        $this->assertCount(2, $Values);
+        $Row = $this->Row($Values, self::MacInput);
+        $this->assertSame('pc-buero', $Row['name']);
+        $this->assertSame('192.168.1.60', $Row['IP']);
+        $this->assertSame(0, $Row['instanceID']);
+        $this->assertCount(2, $Row['create']);
+        $Create = array_values($Row['create']);
+        $this->assertSame(self::WakeOnLanID, $Create[0]['moduleID']);
+        $this->assertSame(['Address' => self::MacInput], $Create[0]['configuration']);
+        $this->assertSame(self::SnifferID, $Create[1]['moduleID']);
+        // Ohne Hostname steht die MAC als Name.
+        $this->assertSame('AA:BB:CC:DD:EE:FF', $this->Row($Values, 'AA:BB:CC:DD:EE:FF')['name']);
+    }
+
+    public function testConfiguratorKeepsKnownData(): void
+    {
+        $Iid = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Iid);
+        $Intf = IPS\InstanceManager::getInstanceInterface($Iid);
+        $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60', 'pc-buero')));
+        // DISCOVER ohne IP und Hostname
+        $Intf->ReceiveData(self::Json(self::Request(self::Mac, '', '', 1)));
+        $Row = $this->Row($this->ConfiguratorValues($Iid), self::MacInput);
+        $this->assertSame('pc-buero', $Row['name']);
+        $this->assertSame('192.168.1.60', $Row['IP']);
+    }
+
+    public function testConfiguratorFindsExistingInstances(): void
+    {
+        $Conf = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Conf);
+        $Wol = IPS_CreateInstance(self::WakeOnLanID);
+        $this->Configure($Wol, ['Address' => '02-11-22-33-44-55']);
+        $Sniffer = IPS_CreateInstance(self::SnifferID);
+        $this->Configure($Sniffer, ['Address' => '0A:00:00:00:00:01']);
+        IPS\InstanceManager::getInstanceInterface($Conf)->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60')));
+        $Values = $this->ConfiguratorValues($Conf);
+        $this->assertSame($Wol, $this->Row($Values, self::MacInput)['instanceID']);
+        $Missing = $this->Row($Values, '0A:00:00:00:00:01');
+        $this->assertSame($Sniffer, $Missing['instanceID']);
+        $this->assertArrayNotHasKey('create', $Missing);
+    }
+
+    public function testConfiguratorClear(): void
+    {
+        $Iid = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Iid);
+        $Intf = IPS\InstanceManager::getInstanceInterface($Iid);
+        $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60')));
+        $Intf->RequestAction('Clear', true);
+        $this->assertSame([], $this->ConfiguratorValues($Iid));
+    }
+
+    // --- Hilfsfunktionen ---
+
+    /**
+     * DHCP-Anfrage (Standard DHCPREQUEST) mit optionaler IP (Option 50) und Hostname (Option 12).
+     */
+    private static function Request(string $Mac, string $IP, string $HostName = '', int $Type = 3): string
+    {
+        $Options = chr(53) . chr(1) . chr($Type);
+        if ($IP !== '') {
+            $Options .= chr(50) . chr(4) . inet_pton($IP);
+        }
+        if ($HostName !== '') {
+            $Options .= chr(12) . chr(strlen($HostName)) . $HostName;
+        }
+        return "\x01\x01\x06\x00" . random_bytes(4) . str_repeat("\x00", 20) . hex2bin($Mac) . str_repeat("\x00", 202) . "\x63\x82\x53\x63" . $Options . "\xFF";
+    }
+
+    private static function Json(string $Data): string
+    {
+        return json_encode(['Buffer' => strtoupper(bin2hex($Data)), 'DataID' => '{018EF6B5-AB94-40C6-AA53-46943E824ACF}']);
+    }
+
+    private function Configure(int $Iid, array $Config): void
+    {
+        $Current = json_decode(IPS_GetConfiguration($Iid), true);
+        IPS_SetConfiguration($Iid, json_encode(array_merge($Current, $Config)));
+        IPS_ApplyChanges($Iid);
+    }
+
+    private function Idents(int $Iid): array
+    {
+        $Idents = [];
+        foreach (IPS_GetChildrenIDs($Iid) as $Child) {
+            $Idents[] = IPS_GetObject($Child)['ObjectIdent'];
+        }
+        sort($Idents);
+        return $Idents;
+    }
+
+    private function ConfiguratorValues(int $Iid): array
+    {
+        $Form = json_decode(IPS\InstanceManager::getInstanceInterface($Iid)->GetConfigurationForm(), true);
+        return $Form['actions'][0]['values'];
+    }
+
+    private function Row(array $Values, string $Address): array
+    {
+        foreach ($Values as $Row) {
+            if ($Row['address'] === $Address) {
+                return $Row;
+            }
+        }
+        $this->fail('Zeile ' . $Address . ' fehlt');
+    }
+}

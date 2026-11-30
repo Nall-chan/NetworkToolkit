@@ -1,0 +1,20 @@
+{
+    "id": "{3B9D11E1-5D9E-422E-8B87-A6D17A748977}",
+    "name": "Syslog Server",
+    "type": 2,
+    "vendor": "",
+    "aliases": [],
+    "parentRequirements": [
+        "{C8792760-65CF-4C53-B5C7-A30FCC84FEFE}"
+    ],
+    "childRequirements": [
+        "{01C8CFE3-F90A-4A40-9066-3E44E4D46B0A}"
+    ],
+    "implemented": [
+        "{9082C662-7864-D5CA-863F-53999200D897}",
+        "{7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}",
+        "{065CE25B-3BD3-45A6-9E58-BFEBF8499CA4}"
+    ],
+    "prefix": "SYSLOGSRV",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}

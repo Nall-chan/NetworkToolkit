@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Auswertung von DHCP- und BOOTP-Anfragen (RFC 951, RFC 2131, RFC 2132), ohne Symcon-Abhängigkeit.
+ * Gemeinsame Auswertung von DHCP- und BOOTP-Anfragen (DHCP Sniffer, Wake-on-LAN, DHCP Konfigurator) (RFC 951, RFC 2131, RFC 2132), ohne Symcon-Abhängigkeit.
  *
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2026 Michael Tröger
@@ -12,7 +12,20 @@ declare(strict_types=1);
  * @version       5.1
  */
 
-namespace NetworkToolkit\DHCPSniffer;
+namespace NetworkToolkit\DHCP;
+
+/**
+ * Ausgewertete Protokolle (Werte der Eigenschaft Protocol).
+ */
+class Protocol
+{
+    /** Nur DHCP */
+    public const DHCP = 0;
+    /** Nur BOOTP */
+    public const BOOTP = 1;
+    /** DHCP und BOOTP */
+    public const Both = 2;
+}
 
 /**
  * Nachrichtentypen von DHCP (Option 53).
@@ -98,6 +111,8 @@ class Packet
     public ?int $MessageType = null;
     /** @var string Hostname (Option 12) */
     public string $HostName = '';
+    /** @var string Herstellerkennung (Option 60), z.B. android-dhcp-14 */
+    public string $VendorClass = '';
     /** @var string Angefragte IP-Adresse (Option 50), sonst ciaddr */
     public string $IP = '';
 
@@ -127,6 +142,9 @@ class Packet
             }
             if (isset($Options[12])) {
                 $Packet->HostName = $Options[12];
+            }
+            if (isset($Options[60])) {
+                $Packet->VendorClass = $Options[60];
             }
             if (isset($Options[50]) && (strlen($Options[50]) === 4)) {
                 $Packet->IP = (string) inet_ntop($Options[50]);
