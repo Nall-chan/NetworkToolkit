@@ -25,6 +25,20 @@ class GUID
     public const SimpleReceive = '{018EF6B5-AB94-40C6-AA53-46943E824ACF}';
     /** Eigene Schnittstelle zu den Kindern (ganze Anfrage) */
     public const RequestReceive = '{51DAD13C-F793-4E7A-845B-F53DC91877AA}';
+    /** Einfache Schnittstelle der Kinder zum Empfänger */
+    public const SimpleSend = '{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}';
+    /** Eigene Schnittstelle der Kinder zum Empfänger */
+    public const RequestSend = '{F900ADD6-3621-4BE5-8698-6F00D623BD49}';
+    /** Modul HTTP Server */
+    public const HTTPServer = '{E8121497-E0CE-4932-9B9E-F9712854199F}';
+    /** Modul HTTP Request Splitter */
+    public const RequestSplitter = '{3D651BD4-1C81-4828-90C1-0CBB47B8B2BE}';
+    /** Server Socket */
+    public const ServerSocket = '{8062CF2B-600E-41D6-AD4B-1BA66C32D6ED}';
+    /** Server Socket → Kind (Erweitert Socket) */
+    public const SocketReceive = '{7A1272A4-CBDB-46EF-BFC6-DCF4A53D2FC7}';
+    /** Kind → Server Socket (Erweitert Socket) */
+    public const SocketSend = '{C8792760-65CF-4C53-B5C7-A30FCC84FEFE}';
 }
 
 /**
@@ -229,6 +243,41 @@ class Request
     }
 
     /**
+     * Paket der eigenen Schnittstelle zu den Kindern.
+     *
+     * @param array $Request Anfrage, siehe FromServer
+     */
+    public static function ToDataFlow(array $Request): array
+    {
+        return [
+            'DataID'   => GUID::RequestReceive,
+            'Method'   => $Request['Method'],
+            'Path'     => $Request['Path'],
+            'Query'    => (object) $Request['Query'],
+            'Headers'  => (object) $Request['Headers'],
+            'ClientIP' => $Request['ClientIP'],
+            'Buffer'   => bin2hex($Request['Body'])
+        ];
+    }
+
+    /**
+     * Anfrage aus einem Paket der eigenen Schnittstelle (Gegenstück zu ToDataFlow).
+     *
+     * @return array{Method: string, Path: string, Query: array, Headers: array, Body: string, ClientIP: string}
+     */
+    public static function FromDataFlow(array $Data): array
+    {
+        return [
+            'Method'   => (string) ($Data['Method'] ?? 'GET'),
+            'Path'     => (string) ($Data['Path'] ?? ''),
+            'Query'    => (array) ($Data['Query'] ?? []),
+            'Headers'  => (array) ($Data['Headers'] ?? []),
+            'Body'     => (string) @hex2bin((string) ($Data['Buffer'] ?? '')),
+            'ClientIP' => (string) ($Data['ClientIP'] ?? '')
+        ];
+    }
+
+    /**
      * IP-Adresse des Aufrufers. Über Symcon Connect kommt jede Anfrage von 127.0.0.1, die echte Adresse steht
      * in X-Forwarded-For (live geprüft). Der Header zählt nur bei Anfragen von der eigenen Maschine.
      */
@@ -387,5 +436,60 @@ class Response
             return ['Code' => $Default['Code'], 'ContentType' => $Default['ContentType'], 'Body' => $Result];
         }
         return $Default;
+    }
+}
+
+/**
+ * Auswahl von Anfragen nach Pfad und Query-Parameter (HTTP Request Splitter).
+ */
+class RequestMatch
+{
+    /**
+     * Vereinheitlicht einen Pfad: führender Schrägstrich, kein abschließender (außer /).
+     */
+    public static function NormalizePath(string $Path): string
+    {
+        $Path = '/' . trim(trim($Path), '/');
+        return $Path;
+    }
+
+    /**
+     * Prüft den Pfad.
+     *
+     * @param string $Filter Gewünschter Pfad, leer oder / = alle
+     * @param bool $SubPaths Auch Unterpfade (/wetter/garten bei /wetter)
+     * @return string|null Restpfad nach dem Filter (für "Pfad abschneiden") oder null, wenn er nicht passt
+     */
+    public static function Path(string $Path, string $Filter, bool $SubPaths): ?string
+    {
+        $Path = self::NormalizePath($Path);
+        $Filter = self::NormalizePath($Filter);
+        if ($Filter === '/') {
+            return $Path;
+        }
+        if (strcasecmp($Path, $Filter) === 0) {
+            return '';
+        }
+        if ($SubPaths && (stripos($Path, $Filter . '/') === 0)) {
+            return substr($Path, strlen($Filter));
+        }
+        return null;
+    }
+
+    /**
+     * Prüft einen Query-Parameter.
+     *
+     * @param string $Name Name des Parameters, leer = keine Prüfung
+     * @param string $Value Erwarteter Wert, leer = Parameter muss nur vorhanden sein
+     */
+    public static function Query(array $Query, string $Name, string $Value): bool
+    {
+        if ($Name === '') {
+            return true;
+        }
+        if (!array_key_exists($Name, $Query)) {
+            return false;
+        }
+        return ($Value === '') || (is_scalar($Query[$Name]) && ((string) $Query[$Name] === $Value));
     }
 }

@@ -35,6 +35,7 @@ Viele Geräte und Dienste melden Ereignisse per HTTP an eine einstellbare Adress
 - Eigene Module erhalten über eine eigene Schnittstelle Methode, Pfad, Query, Header, Body und Absender und können die Antwort selbst bestimmen.
 - Absicherung: erlaubte Methoden, erlaubte Absender (IP-Adressen und Netze), Authentifizierung (Basic, Token im Pfad oder Bearer-Token im Header) und Prüfung einer HMAC-Signatur.
 - Einstellbare Antwort (Statuscode, Content-Type, Text).
+- Mit dem [HTTP Request Splitter](../HTTPRequestSplitter/README.md) lassen sich Anfragen nach Unterpfad oder Query-Parameter auf verschiedene Instanzen verteilen. Für einen eigenen Port statt des Webservers von Symcon gibt es den [HTTP Server](../HTTPServer/README.md).
 
 ## 2. Voraussetzungen
 

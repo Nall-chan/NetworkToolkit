@@ -1,0 +1,24 @@
+{
+    "id": "{3D651BD4-1C81-4828-90C1-0CBB47B8B2BE}",
+    "name": "HTTP Request Splitter",
+    "type": 2,
+    "vendor": "",
+    "aliases": [
+        "HTTP Pfad Splitter",
+        "HTTP Path Splitter"
+    ],
+    "parentRequirements": [
+        "{F900ADD6-3621-4BE5-8698-6F00D623BD49}"
+    ],
+    "childRequirements": [
+        "{018EF6B5-AB94-40C6-AA53-46943E824ACF}",
+        "{51DAD13C-F793-4E7A-845B-F53DC91877AA}"
+    ],
+    "implemented": [
+        "{51DAD13C-F793-4E7A-845B-F53DC91877AA}",
+        "{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}",
+        "{F900ADD6-3621-4BE5-8698-6F00D623BD49}"
+    ],
+    "prefix": "HTTPREQ",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}

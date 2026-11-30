@@ -28,6 +28,8 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
   - [Syslog Device](#syslog-device)
   - [Syslog Configurator](#syslog-configurator)
   - [WebHook Receiver](#webhook-receiver)
+  - [HTTP Server](#http-server)
+  - [HTTP Request Splitter](#http-request-splitter)
   - [SNMP Trap Server](#snmp-trap-server)
   - [SNMP Trap Device](#snmp-trap-device)
   - [SNMP Trap Configurator](#snmp-trap-configurator)
@@ -45,7 +47,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 - Erkennung von Geräten an ihren DHCP- bzw. BOOTP-Anfragen, z.B. für die Anwesenheit von Smartphones.
 - Wecken von Geräten per Wake-on-LAN, mit Anzeige der Erreichbarkeit.
 - Empfang von Syslog-Meldungen (UDP und TCP) von Routern, NAS und anderen Geräten, mit Statusvariablen, Meldungsprotokoll und Aktionen.
-- Empfang von HTTP-Anfragen (Webhooks) über einen WebHook von Symcon und Weitergabe in den Datenfluss, z.B. an einen JSON Decoder.
+- Empfang von HTTP-Anfragen (Webhooks) über einen WebHook von Symcon oder einen eigenen HTTP-Server auf freiem Port, Verteilung nach Pfad und Query-Parameter und Weitergabe in den Datenfluss, z.B. an einen JSON Decoder.
 - Empfang von SNMP-Traps (v1, v2c und v3 mit Authentifizierung und Verschlüsselung), mit Statusvariablen, Meldungsprotokoll und Aktionen.
 
 ## 2. Voraussetzungen
@@ -104,6 +106,14 @@ Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
 
 Nimmt Anfragen an einem WebHook an und gibt sie an untergeordnete Instanzen weiter (z.B. JSON Decoder, Register Variable). Mit Methoden- und IP-Filter, Basic-, Token- oder Bearer-Authentifizierung, HMAC-Signaturprüfung und einstellbarer Antwort.
 
+### [HTTP Server](HTTPServer/README.md)
+
+Eigener HTTP-Server auf einem frei wählbaren Port über einen Server Socket (auch HTTPS), mit denselben Schnittstellen, derselben Absicherung und Antwort wie der WebHook Receiver.
+
+### [HTTP Request Splitter](HTTPRequestSplitter/README.md)
+
+Gibt nur Anfragen mit passendem Pfad und/oder Query-Parameter an seine untergeordneten Instanzen weiter, unter dem HTTP Server oder dem WebHook Receiver.
+
 ### [SNMP Trap Server](SNMPTrapServer/README.md)
 
 Empfängt SNMP-Traps und -Informs (v1, v2c, v3 mit MD5/SHA-1/SHA-2 und DES/AES) über einen UDP Socket und verteilt sie an SNMP Trap Devices.
@@ -133,6 +143,8 @@ Zeigt die Absender eines SNMP Trap Server und legt dafür SNMP Trap Devices an.
 | Syslog Device | Gerät | SYSLOGDEV | `{78A26FF2-629E-41DB-8276-838CD8E81A04}` |
 | Syslog Configurator | Konfigurator | SYSLOGCONF | `{8EA77FEF-0CAB-42F8-9EF6-3001111D103C}` |
 | WebHook Receiver | I/O | WHR | `{0563CA7F-C90A-41DC-9F18-9F1D5DA1D00C}` |
+| HTTP Server | Splitter | HTTPSRV | `{E8121497-E0CE-4932-9B9E-F9712854199F}` |
+| HTTP Request Splitter | Splitter | HTTPREQ | `{3D651BD4-1C81-4828-90C1-0CBB47B8B2BE}` |
 | SNMP Trap Server | Splitter | SNMPTRAPSRV | `{1DCECA75-1DEE-4A83-A904-C6D932B09969}` |
 | SNMP Trap Device | Gerät | SNMPTRAPDEV | `{D9DEDACB-F23A-4221-85AB-4C2537FDE026}` |
 | SNMP Trap Configurator | Konfigurator | SNMPTRAPCONF | `{51435FFD-7090-44AD-B805-E249D194C265}` |
@@ -155,6 +167,8 @@ Zeigt die Absender eines SNMP Trap Server und legt dafür SNMP Trap Devices an.
 - [Syslog Device](SyslogDevice/README.md): Meldungen eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
 - [Syslog Configurator](SyslogConfigurator/README.md): Absender anzeigen und Syslog Devices anlegen.
 - [WebHook Receiver](WebHookReceiver/README.md): HTTP-Anfragen über einen WebHook annehmen und in den Datenfluss weitergeben.
+- [HTTP Server](HTTPServer/README.md): eigener HTTP-Server auf freiem Port (auch HTTPS) mit Weitergabe in den Datenfluss.
+- [HTTP Request Splitter](HTTPRequestSplitter/README.md): HTTP-Anfragen nach Pfad und Query-Parameter verteilen.
 - [SNMP Trap Server](SNMPTrapServer/README.md): SNMP-Traps v1, v2c und v3 empfangen, Informs (v1/v2c) beantworten.
 - [SNMP Trap Device](SNMPTrapDevice/README.md): Traps eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
 - [SNMP Trap Configurator](SNMPTrapConfigurator/README.md): Absender anzeigen und SNMP Trap Devices anlegen.
