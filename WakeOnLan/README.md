@@ -55,7 +55,7 @@ Unter `Instanz hinzufügen` ist das Modul **Wake On LAN** zu finden. Für jedes 
 
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
-| MAC-Adresse des Geräts | Address | string | | MAC-Adresse, z.B. `94:7B:AE:C5:66:46`. Trennzeichen `:`, `-` und Leerzeichen sind erlaubt. |
+| MAC-Adresse des Geräts | Address | string | | MAC-Adresse, z.B. `02:11:22:33:44:55`. Trennzeichen `:`, `-` und Leerzeichen sind erlaubt. |
 | Zieladresse (Broadcast) | Target | string | `255.255.255.255` | IPv4-Adresse, an die das Magic Packet geht. `255.255.255.255` erreicht das eigene Netzwerksegment, ein gerichteter Broadcast wie `192.168.1.255` ein bestimmtes Netz. |
 | Port | Port | integer | `9` | UDP-Port des Magic Packet, üblich sind `9` und `7`. |
 | Intervall (0 = aus) | PingInterval | integer | `60` | Abstand der Pings in Sekunden. `0` schaltet den Ping und die Variable **Erreichbar** ab. |
@@ -71,7 +71,7 @@ Unter `Instanz hinzufügen` ist das Modul **Wake On LAN** zu finden. Für jedes 
 Beispiel per PHP:
 
 ```php
-IPS_SetProperty(12345, 'Address', '94:7B:AE:C5:66:46');
+IPS_SetProperty(12345, 'Address', '02:11:22:33:44:55');
 IPS_SetProperty(12345, 'PingHost', '192.168.1.20');
 IPS_ApplyChanges(12345);
 ```

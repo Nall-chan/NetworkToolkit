@@ -1,0 +1,31 @@
+{
+    "translations": {
+        "de": {
+            "The instance watches variables of other instances (e.g. DHCP Sniffer, Wake On LAN, Syslog Device, SNMP Trap Device) and an optional ping. Any sign of life means present.": "Die Instanz beobachtet Variablen anderer Instanzen (z.B. DHCP Sniffer, Wake On LAN, Syslog Device, SNMP Trap Device) und optional einen Ping. Jedes Lebenszeichen bedeutet anwesend.",
+            "Sources": "Quellen",
+            "Variable": "Variable",
+            "Rule": "Regel",
+            "Update = present": "Aktualisierung = anwesend",
+            "Value = state (on/true = present, off/false = leaves)": "Wert = Zustand (an/wahr = anwesend, aus/falsch = geht)",
+            "Text with patterns": "Text mit Mustern",
+            "Pattern \"comes\" (text)": "Muster „kommt“ (Text)",
+            "Pattern \"leaves\" (text)": "Muster „geht“ (Text)",
+            "Ping": "Ping",
+            "IP address or host name (empty = no ping)": "IP-Adresse oder Hostname (leer = kein Ping)",
+            "Interval": "Intervall",
+            "seconds": "Sekunden",
+            "minutes": "Minuten",
+            "Absence": "Abwesenheit",
+            "Absent after no sign of life for (0 = never)": "Abwesend ohne Lebenszeichen nach (0 = nie)",
+            "Absent after a \"leaves\" signal (grace time for roaming)": "Abwesend nach Signal „geht“ (Karenzzeit für Roaming)",
+            "Invalid regular expression in the sources": "Ungültiger regulärer Ausdruck in den Quellen",
+            "Present": "Anwesend",
+            "Absent": "Abwesend",
+            "Last seen": "Zuletzt gesehen",
+            "Last source": "Letzte Quelle",
+            "%d sources": "%d Quellen",
+            "Invalid Ident: %s": "Ungültiger Ident: %s",
+            "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
+        }
+    }
+}

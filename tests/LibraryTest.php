@@ -74,4 +74,8 @@ class LibraryTest extends TestCaseSymconValidation
     {
         $this->validateModule(__DIR__ . '/../HTTPRequestSplitter');
     }
+    public function testValidateNetworkPresence(): void
+    {
+        $this->validateModule(__DIR__ . '/../NetworkPresence');
+    }
 }

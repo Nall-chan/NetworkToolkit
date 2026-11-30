@@ -33,6 +33,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
   - [SNMP Trap Server](#snmp-trap-server)
   - [SNMP Trap Device](#snmp-trap-device)
   - [SNMP Trap Configurator](#snmp-trap-configurator)
+  - [Network Presence](#network-presence)
 - [5. Anhang](#5-anhang)
   - [1. GUID der Module](#1-guid-der-module)
   - [2. Changelog](#2-changelog)
@@ -49,6 +50,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 - Empfang von Syslog-Meldungen (UDP und TCP) von Routern, NAS und anderen Geräten, mit Statusvariablen, Meldungsprotokoll und Aktionen.
 - Empfang von HTTP-Anfragen (Webhooks) über einen WebHook von Symcon oder einen eigenen HTTP-Server auf freiem Port, Verteilung nach Pfad und Query-Parameter und Weitergabe in den Datenfluss, z.B. an einen JSON Decoder.
 - Empfang von SNMP-Traps (v1, v2c und v3 mit Authentifizierung und Verschlüsselung), mit Statusvariablen, Meldungsprotokoll und Aktionen.
+- Anwesenheitserkennung aus mehreren Quellen (DHCP, Ping, Syslog, SNMP, beliebige Variablen).
 
 ## 2. Voraussetzungen
 
@@ -126,6 +128,10 @@ Wertet die Traps eines Absenders aus, optional gefiltert nach Trap-OID: Statusva
 
 Zeigt die Absender eines SNMP Trap Server und legt dafür SNMP Trap Devices an.
 
+### [Network Presence](NetworkPresence/README.md)
+
+Anwesenheit eines Geräts bzw. einer Person aus mehreren Quellen: beobachtete Variablen anderer Instanzen (z.B. DHCP Sniffer, Wake On LAN, Syslog, SNMP) und ein eingebauter Ping. Kommen sofort, Gehen nach Zeit ohne Lebenszeichen oder nach einer Abmeldung mit Karenzzeit.
+
 ## 5. Anhang
 
 ### 1. GUID der Module
@@ -148,6 +154,7 @@ Zeigt die Absender eines SNMP Trap Server und legt dafür SNMP Trap Devices an.
 | SNMP Trap Server | Splitter | SNMPTRAPSRV | `{1DCECA75-1DEE-4A83-A904-C6D932B09969}` |
 | SNMP Trap Device | Gerät | SNMPTRAPDEV | `{D9DEDACB-F23A-4221-85AB-4C2537FDE026}` |
 | SNMP Trap Configurator | Konfigurator | SNMPTRAPCONF | `{51435FFD-7090-44AD-B805-E249D194C265}` |
+| Network Presence | Gerät | NPRESENCE | `{04BC5422-374A-4569-9443-4298E922E802}` |
 
 ### 2. Changelog
 
@@ -172,6 +179,7 @@ Zeigt die Absender eines SNMP Trap Server und legt dafür SNMP Trap Devices an.
 - [SNMP Trap Server](SNMPTrapServer/README.md): SNMP-Traps v1, v2c und v3 empfangen, Informs (v1/v2c) beantworten.
 - [SNMP Trap Device](SNMPTrapDevice/README.md): Traps eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
 - [SNMP Trap Configurator](SNMPTrapConfigurator/README.md): Absender anzeigen und SNMP Trap Devices anlegen.
+- [Network Presence](NetworkPresence/README.md): Anwesenheit aus mehreren Quellen (DHCP, Ping, Syslog, SNMP, beliebige Variablen).
 
 **Neue Funktionen und Aktionen**
 

@@ -61,7 +61,7 @@ Unter `Instanz hinzufügen` ist das Modul **DHCP Sniffer** zu finden. Für jedes
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | Protokoll | Protocol | integer | `2` | `0` = nur DHCP (DHCPDISCOVER, DHCPREQUEST, DHCPINFORM), `1` = nur BOOTP, `2` = DHCP und BOOTP |
-| MAC-Adresse des Geräts | Address | string | | MAC-Adresse, z.B. `94:7B:AE:C5:66:46`. Trennzeichen `:`, `-` und Leerzeichen sind erlaubt, Groß- und Kleinschreibung egal. |
+| MAC-Adresse des Geräts | Address | string | | MAC-Adresse, z.B. `02:11:22:33:44:55`. Trennzeichen `:`, `-` und Leerzeichen sind erlaubt, Groß- und Kleinschreibung egal. |
 | Statusvariable | Action | integer | `0` | `0` = Ereignis (bei jeder Anfrage auf `true` gesetzt), `1` = Impuls (`true`, direkt danach `false`), `2` = Umschalten (wechselt bei jeder Anfrage) |
 
 | Status | Bedeutung |
@@ -75,7 +75,7 @@ Die Zusammenfassung der Instanz zeigt die eingetragene MAC-Adresse.
 Beispiel per PHP:
 
 ```php
-IPS_SetProperty(12345, 'Address', '94:7B:AE:C5:66:46');
+IPS_SetProperty(12345, 'Address', '02:11:22:33:44:55');
 IPS_SetProperty(12345, 'Action', 0);
 IPS_ApplyChanges(12345);
 ```

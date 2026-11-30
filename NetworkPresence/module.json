@@ -1,0 +1,16 @@
+{
+    "id": "{04BC5422-374A-4569-9443-4298E922E802}",
+    "name": "Network Presence",
+    "type": 3,
+    "vendor": "",
+    "aliases": [
+        "Anwesenheit",
+        "Presence Detection",
+        "Anwesenheitserkennung"
+    ],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "NPRESENCE",
+    "url": "https://github.com/Nall-chan/NetworkToolkit"
+}
