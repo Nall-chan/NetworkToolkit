@@ -101,18 +101,21 @@ class WakeOnLanTest extends TestCase
         $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60', 'pc-buero')));
         $Intf->ReceiveData(self::Json(self::Request('AABBCCDDEEFF', '192.168.1.70')));
         $Values = $this->ConfiguratorValues($Iid);
-        $this->assertCount(2, $Values);
-        $Row = $this->Row($Values, self::MacInput);
-        $this->assertSame('pc-buero', $Row['name']);
-        $this->assertSame('192.168.1.60', $Row['IP']);
-        $this->assertSame(0, $Row['instanceID']);
-        $this->assertCount(2, $Row['create']);
-        $Create = array_values($Row['create']);
-        $this->assertSame(self::WakeOnLanID, $Create[0]['moduleID']);
-        $this->assertSame(['Address' => self::MacInput], $Create[0]['configuration']);
-        $this->assertSame(self::SnifferID, $Create[1]['moduleID']);
+        // Je Gerät eine Zeile und zwei Unterzeilen.
+        $this->assertCount(6, $Values);
+        $Device = $this->DeviceRow($Values, self::MacInput);
+        $this->assertSame('pc-buero', $Device['name']);
+        $this->assertSame('192.168.1.60', $Device['IP']);
+        $this->assertArrayNotHasKey('create', $Device);
+        [$Wol, $Sniffer] = $this->ChildRows($Values, $Device['id']);
+        $this->assertSame(self::WakeOnLanID, $Wol['create']['moduleID']);
+        $this->assertSame(['Address' => self::MacInput], $Wol['create']['configuration']);
+        $this->assertSame('pc-buero', $Wol['create']['name']);
+        $this->assertSame(0, $Wol['instanceID']);
+        $this->assertSame(self::SnifferID, $Sniffer['create']['moduleID']);
+        $this->assertSame(0, $Sniffer['instanceID']);
         // Ohne Hostname steht die MAC als Name.
-        $this->assertSame('AA:BB:CC:DD:EE:FF', $this->Row($Values, 'AA:BB:CC:DD:EE:FF')['name']);
+        $this->assertSame('AA:BB:CC:DD:EE:FF', $this->DeviceRow($Values, 'AA:BB:CC:DD:EE:FF')['name']);
     }
 
     public function testConfiguratorKeepsKnownData(): void
@@ -123,27 +126,44 @@ class WakeOnLanTest extends TestCase
         $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60', 'pc-buero')));
         // DISCOVER ohne IP und Hostname
         $Intf->ReceiveData(self::Json(self::Request(self::Mac, '', '', 1)));
-        $Row = $this->Row($this->ConfiguratorValues($Iid), self::MacInput);
-        $this->assertSame('pc-buero', $Row['name']);
-        $this->assertSame('192.168.1.60', $Row['IP']);
+        $Device = $this->DeviceRow($this->ConfiguratorValues($Iid), self::MacInput);
+        $this->assertSame('pc-buero', $Device['name']);
+        $this->assertSame('192.168.1.60', $Device['IP']);
     }
 
-    public function testConfiguratorFindsExistingInstances(): void
+    public function testConfiguratorBothModulesIndependent(): void
     {
         $Conf = IPS_CreateInstance(self::ConfiguratorID);
         IPS_ApplyChanges($Conf);
-        $Wol = IPS_CreateInstance(self::WakeOnLanID);
-        $this->Configure($Wol, ['Address' => '02-11-22-33-44-55']);
         $Sniffer = IPS_CreateInstance(self::SnifferID);
-        $this->Configure($Sniffer, ['Address' => '0A:00:00:00:00:01']);
+        $this->Configure($Sniffer, ['Address' => self::MacInput]);
         IPS\InstanceManager::getInstanceInterface($Conf)->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60')));
         $Values = $this->ConfiguratorValues($Conf);
-        $this->assertSame($Wol, $this->Row($Values, self::MacInput)['instanceID']);
-        $Missing = $this->Row($Values, '0A:00:00:00:00:01');
-        $this->assertSame($Sniffer, $Missing['instanceID']);
-        $this->assertArrayNotHasKey('create', $Missing);
+        [$WolRow, $SnifferRow] = $this->ChildRows($Values, $this->DeviceRow($Values, self::MacInput)['id']);
+        // Ein vorhandener DHCP Sniffer verhindert das Anlegen von Wake On LAN nicht.
+        $this->assertSame(0, $WolRow['instanceID']);
+        $this->assertSame($Sniffer, $SnifferRow['instanceID']);
+        $Wol = IPS_CreateInstance(self::WakeOnLanID);
+        $this->Configure($Wol, ['Address' => '02-11-22-33-44-55']);
+        $Values = $this->ConfiguratorValues($Conf);
+        [$WolRow, $SnifferRow] = $this->ChildRows($Values, $this->DeviceRow($Values, self::MacInput)['id']);
+        $this->assertSame($Wol, $WolRow['instanceID']);
+        $this->assertSame($Sniffer, $SnifferRow['instanceID']);
     }
 
+    public function testConfiguratorShowsInstancesOfUnknownDevices(): void
+    {
+        $Conf = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Conf);
+        $Sniffer = IPS_CreateInstance(self::SnifferID);
+        $this->Configure($Sniffer, ['Address' => '0A:00:00:00:00:01']);
+        $Values = $this->ConfiguratorValues($Conf);
+        $Device = $this->DeviceRow($Values, '0A:00:00:00:00:01');
+        $this->assertSame('', $Device['LastSeen']);
+        [$WolRow, $SnifferRow] = $this->ChildRows($Values, $Device['id']);
+        $this->assertSame(0, $WolRow['instanceID']);
+        $this->assertSame($Sniffer, $SnifferRow['instanceID']);
+    }
     public function testConfiguratorClear(): void
     {
         $Iid = IPS_CreateInstance(self::ConfiguratorID);
@@ -199,13 +219,23 @@ class WakeOnLanTest extends TestCase
         return $Form['actions'][0]['values'];
     }
 
-    private function Row(array $Values, string $Address): array
+    private function DeviceRow(array $Values, string $Address): array
     {
         foreach ($Values as $Row) {
-            if ($Row['address'] === $Address) {
+            if (($Row['address'] === $Address) && !isset($Row['parent'])) {
                 return $Row;
             }
         }
         $this->fail('Zeile ' . $Address . ' fehlt');
+    }
+
+    /**
+     * Unterzeilen eines Geräts: [Wake On LAN, DHCP Sniffer].
+     */
+    private function ChildRows(array $Values, int $ParentID): array
+    {
+        $Rows = array_values(array_filter($Values, fn ($Row) => ($Row['parent'] ?? 0) === $ParentID));
+        $this->assertCount(2, $Rows);
+        return $Rows;
     }
 }

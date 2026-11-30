@@ -80,7 +80,7 @@ Weckt ein Gerät per Magic Packet, zeigt per Ping, ob es erreichbar ist, und erk
 
 ### [DHCP Configurator](DHCPConfigurator/README.md)
 
-Listet alle Geräte, die per DHCP oder BOOTP eine IP-Adresse angefragt haben, und legt dafür Wake-On-LAN- oder DHCP-Sniffer-Instanzen an.
+Listet alle Geräte, die per DHCP oder BOOTP eine IP-Adresse angefragt haben, und legt dafür Wake-On-LAN- und DHCP-Sniffer-Instanzen an.
 
 ### [Syslog Server](SyslogServer/README.md)
 
@@ -124,7 +124,7 @@ Zeigt die Absender eines Syslog Server und legt dafür Syslog Devices an.
 **Neue Module**
 
 - [Wake On LAN](WakeOnLan/README.md): Gerät per Magic Packet wecken, Erreichbarkeit per Ping, Erkennung der DHCP-Anfragen.
-- [DHCP Configurator](DHCPConfigurator/README.md): Geräte aus ihren DHCP-Anfragen erkennen und Wake-On-LAN- oder DHCP-Sniffer-Instanzen anlegen.
+- [DHCP Configurator](DHCPConfigurator/README.md): Geräte aus ihren DHCP-Anfragen erkennen und Wake-On-LAN- und DHCP-Sniffer-Instanzen anlegen.
 - [Syslog Server](SyslogServer/README.md): Syslog-Meldungen per UDP oder TCP empfangen (RFC 3164, RFC 5424, RFC 6587).
 - [Syslog Device](SyslogDevice/README.md): Meldungen eines Absenders als Statusvariablen, im Meldungsprotokoll und als Auslöser für Aktionen.
 - [Syslog Configurator](SyslogConfigurator/README.md): Absender anzeigen und Syslog Devices anlegen.

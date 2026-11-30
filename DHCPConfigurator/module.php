@@ -156,78 +156,82 @@ class DHCPConfigurator extends IPSModuleStrict
     }
 
     /**
-     * Zeilen des Konfigurators: erkannte Geräte und vorhandene Instanzen am selben Socket.
+     * Zeilen des Konfigurators als Baum: je Gerät eine Zeile, darunter je eine Zeile für
+     * Wake On LAN und DHCP Sniffer, damit sich beide unabhängig anlegen lassen.
+     * Vorhandene Instanzen am selben Socket erscheinen auch, wenn ihr Gerät noch nicht gehört wurde.
      *
      * @return array
      */
     private function GetConfiguratorValues(): array
     {
         $Instances = $this->GetExistingInstances();
+        $Devices = $this->ReadDevices();
+        // Geräte, die nur als Instanz bekannt sind, ohne Angaben ergänzen.
+        foreach ([self::WakeOnLanID, self::DHCPSnifferID] as $ModuleID) {
+            foreach (array_keys($Instances[$ModuleID]) as $Mac) {
+                $Devices[(string) $Mac] ??= [];
+            }
+        }
         $Values = [];
-        foreach ($this->ReadDevices() as $Mac => $Device) {
+        $ID = 0;
+        foreach ($Devices as $Mac => $Device) {
             $Mac = (string) $Mac;
             $Address = implode(':', str_split($Mac, 2));
-            $Name = ($Device['HostName'] !== '') ? $Device['HostName'] : $Address;
+            $HostName = (string) ($Device['HostName'] ?? '');
+            $Name = ($HostName !== '') ? $HostName : $Address;
+            $ParentID = ++$ID;
             $Values[] = [
+                'id'          => $ParentID,
                 'address'     => $Address,
                 'name'        => $Name,
-                'IP'          => $Device['IP'],
-                'VendorClass' => $Device['VendorClass'],
-                'LastSeen'    => date('Y-m-d H:i:s', (int) $Device['LastSeen']),
-                'instanceID'  => $Instances[$Mac] ?? 0,
-                'create'      => [
-                    $this->Translate('Wake-on-LAN') => [
-                        'moduleID'      => self::WakeOnLanID,
-                        'configuration' => ['Address' => $Address],
-                        'name'          => $Name
-                    ],
-                    $this->Translate('DHCP Sniffer') => [
-                        'moduleID'      => self::DHCPSnifferID,
+                'IP'          => (string) ($Device['IP'] ?? ''),
+                'VendorClass' => (string) ($Device['VendorClass'] ?? ''),
+                'LastSeen'    => isset($Device['LastSeen']) ? date('Y-m-d H:i:s', (int) $Device['LastSeen']) : ''
+            ];
+            foreach ([self::WakeOnLanID => 'Wake On LAN', self::DHCPSnifferID => 'DHCP Sniffer'] as $ModuleID => $Caption) {
+                $InstanceID = $Instances[$ModuleID][$Mac] ?? 0;
+                $Values[] = [
+                    'id'          => ++$ID,
+                    'parent'      => $ParentID,
+                    'address'     => $Address,
+                    'name'        => $this->Translate($Caption),
+                    'IP'          => '',
+                    'VendorClass' => '',
+                    'LastSeen'    => '',
+                    'instanceID'  => $InstanceID,
+                    'create'      => [
+                        'moduleID'      => $ModuleID,
                         'configuration' => ['Address' => $Address],
                         'name'          => $Name
                     ]
-                ]
-            ];
-            unset($Instances[$Mac]);
-        }
-        // Vorhandene Instanzen, deren Gerät noch nicht gehört wurde.
-        foreach ($Instances as $Mac => $InstanceID) {
-            $Values[] = [
-                'address'     => implode(':', str_split((string) $Mac, 2)),
-                'name'        => IPS_GetName($InstanceID),
-                'IP'          => '',
-                'VendorClass' => '',
-                'LastSeen'    => '',
-                'instanceID'  => $InstanceID
-            ];
+                ];
+            }
         }
         return $Values;
     }
 
     /**
-     * Wake-on-LAN- und DHCP-Sniffer-Instanzen am selben UDP Socket, Schlüssel ist die MAC.
-     * Wake-on-LAN hat Vorrang, falls es für eine MAC beide gibt.
+     * Wake-On-LAN- und DHCP-Sniffer-Instanzen am selben UDP Socket, je Modul mit der MAC als Schlüssel.
      *
-     * @return array<string, int>
+     * @return array<string, array<string, int>>
      */
     private function GetExistingInstances(): array
     {
         $Parent = IPS_GetInstance($this->InstanceID)['ConnectionID'];
-        $Instances = [];
-        foreach ([self::DHCPSnifferID, self::WakeOnLanID] as $ModuleID) {
+        $Instances = [self::WakeOnLanID => [], self::DHCPSnifferID => []];
+        foreach (array_keys($Instances) as $ModuleID) {
             foreach (IPS_GetInstanceListByModuleID($ModuleID) as $InstanceID) {
                 if (IPS_GetInstance($InstanceID)['ConnectionID'] !== $Parent) {
                     continue;
                 }
                 $Mac = Mac::Normalize((string) IPS_GetProperty($InstanceID, 'Address'));
-                if (($Mac !== null) && ($Mac !== '')) {
-                    $Instances[$Mac] = $InstanceID;
+                if (($Mac !== null) && ($Mac !== '') && !isset($Instances[$ModuleID][$Mac])) {
+                    $Instances[$ModuleID][$Mac] = $InstanceID;
                 }
             }
         }
         return $Instances;
     }
-
     /**
      * Gemerkte Geräte, Schlüssel ist die MAC.
      *

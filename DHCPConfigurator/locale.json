@@ -9,7 +9,7 @@
             "Last seen": "Zuletzt gesehen",
             "Devices appear as soon as they request an IP address, e.g. when connecting to the network.": "Geräte erscheinen, sobald sie eine IP-Adresse anfragen, z.B. beim Verbinden mit dem Netzwerk.",
             "Clear list": "Liste leeren",
-            "Wake-on-LAN": "Wake-on-LAN",
+            "Wake On LAN": "Wake On LAN",
             "DHCP Sniffer": "DHCP Sniffer",
             "Invalid Ident: %s": "Ungültiger Ident: %s",
             "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
