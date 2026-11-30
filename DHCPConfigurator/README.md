@@ -7,7 +7,7 @@
 
 # DHCP Configurator <!-- omit in toc -->
 
-Listet alle Geräte, die per DHCP oder BOOTP eine IP-Adresse angefragt haben, und legt dafür Wake-On-LAN- und DHCP-Sniffer-Instanzen an.
+Listet alle Geräte, die per DHCP oder BOOTP eine IP-Adresse angefragt haben, und legt dafür Wake-On-LAN-, DHCP-Sniffer- und Network-Presence-Instanzen an.
 
 ## Inhaltsverzeichnis <!-- omit in toc -->
 
@@ -28,6 +28,7 @@ Listet alle Geräte, die per DHCP oder BOOTP eine IP-Adresse angefragt haben, un
 
 - Hört am UDP Socket (Port 67) alle Anfragen nach einer IP-Adresse mit und merkt sich je Gerät MAC-Adresse, IP-Adresse, Hostname, Herstellerkennung (z.B. `android-dhcp-14`) und den Zeitpunkt.
 - Legt für ein Gerät eine [Wake On LAN](../WakeOnLan/README.md)- und/oder eine [DHCP Sniffer](../DHCPSniffer/README.md)-Instanz an.
+- Legt eine [Network Presence](../NetworkPresence/README.md)-Instanz (Anwesenheit) an, die bereits mit dem DHCP Sniffer bzw. Wake On LAN des Geräts verknüpft ist.
 - Zeigt vorhandene Instanzen beider Module am selben UDP Socket an, auch wenn ihr Gerät noch nichts gesendet hat.
 
 Der Konfigurator sucht nicht aktiv, er hört nur mit. Ein Gerät erscheint erst, wenn es eine IP-Adresse anfragt, z.B. beim Verbinden mit dem Netzwerk. Die Liste bleibt auch nach einem Neustart erhalten (höchstens 500 Geräte, die ältesten fallen heraus).
@@ -45,7 +46,9 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **DHCP Configurator** zu finden. Symcon verbindet es mit dem UDP Socket auf Port 67, den auch DHCP Sniffer und Wake On LAN nutzen.
 
-Der Konfigurator hat keine Eigenschaften. Im Formular steht je erkanntem Gerät eine Zeile mit MAC-Adresse, IP-Adresse, Herstellerkennung und Zeitpunkt. Darunter liegen zwei Zeilen, **Wake On LAN** und **DHCP Sniffer**, über die sich beide Instanzen unabhängig voneinander anlegen lassen. **Liste leeren** löscht die gemerkten Geräte, vorhandene Instanzen bleiben in der Liste.
+Der Konfigurator hat keine Eigenschaften. Im Formular steht je erkanntem Gerät eine Zeile mit MAC-Adresse, IP-Adresse, Herstellerkennung und Zeitpunkt. Darunter liegen drei Zeilen, **Wake On LAN**, **DHCP Sniffer** und **Network Presence**, über die sich die Instanzen unabhängig voneinander anlegen lassen.
+
+Network Presence ist erst anlegbar, wenn es für das Gerät einen DHCP Sniffer oder ein Wake On LAN gibt (danach das Formular neu öffnen): Deren Variablen **Anfrage empfangen** bzw. **Letzte Adressanfrage** werden als Quellen eingetragen, der Ping auf die zuletzt angefragte IP-Adresse. Weitere Quellen (z.B. Syslog vom Access Point) werden danach in der Instanz ergänzt; der Konfigurator zeigt die Zeile dann grau, weil die Konfiguration vom Vorschlag abweicht. Eine vorhandene Network-Presence-Instanz wird erkannt, wenn sie eine dieser Variablen beobachtet. **Liste leeren** löscht die gemerkten Geräte, vorhandene Instanzen bleiben in der Liste.
 
 ## 5. Statusvariablen
 

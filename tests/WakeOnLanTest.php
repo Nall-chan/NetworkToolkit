@@ -17,6 +17,7 @@ class WakeOnLanTest extends TestCase
     private const WakeOnLanID = '{69028A70-E4E3-44C3-8285-E66D4DCBCD46}';
     private const ConfiguratorID = '{AD2213EC-C851-4588-A89B-55016B23E167}';
     private const SnifferID = '{E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976}';
+    private const PresenceID = '{04BC5422-374A-4569-9443-4298E922E802}';
     private const Mac = '021122334455';
     private const MacInput = '02:11:22:33:44:55';
 
@@ -101,8 +102,8 @@ class WakeOnLanTest extends TestCase
         $Intf->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60', 'pc-buero')));
         $Intf->ReceiveData(self::Json(self::Request('AABBCCDDEEFF', '192.168.1.70')));
         $Values = $this->ConfiguratorValues($Iid);
-        // Je Gerät eine Zeile und zwei Unterzeilen.
-        $this->assertCount(6, $Values);
+        // Je Gerät eine Zeile und drei Unterzeilen.
+        $this->assertCount(8, $Values);
         $Device = $this->DeviceRow($Values, self::MacInput);
         $this->assertSame('pc-buero', $Device['name']);
         $this->assertSame('192.168.1.60', $Device['IP']);
@@ -149,6 +150,38 @@ class WakeOnLanTest extends TestCase
         [$WolRow, $SnifferRow] = $this->ChildRows($Values, $this->DeviceRow($Values, self::MacInput)['id']);
         $this->assertSame($Wol, $WolRow['instanceID']);
         $this->assertSame($Sniffer, $SnifferRow['instanceID']);
+    }
+
+    public function testConfiguratorPresenceNeedsSource(): void
+    {
+        $Conf = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Conf);
+        IPS\InstanceManager::getInstanceInterface($Conf)->ReceiveData(self::Json(self::Request(self::Mac, '192.168.1.60', 'handy')));
+        $Values = $this->ConfiguratorValues($Conf);
+        $Presence = $this->ChildRows($Values, $this->DeviceRow($Values, self::MacInput)['id'])[2];
+        // Ohne DHCP Sniffer oder Wake On LAN gibt es keine Quelle: nicht anlegbar.
+        $this->assertArrayNotHasKey('create', $Presence);
+        $this->assertSame(0, $Presence['instanceID']);
+
+        $Sniffer = IPS_CreateInstance(self::SnifferID);
+        $this->Configure($Sniffer, ['Address' => self::MacInput]);
+        $Wol = IPS_CreateInstance(self::WakeOnLanID);
+        $this->Configure($Wol, ['Address' => self::MacInput]);
+        $Values = $this->ConfiguratorValues($Conf);
+        $Presence = $this->ChildRows($Values, $this->DeviceRow($Values, self::MacInput)['id'])[2];
+        $this->assertSame(self::PresenceID, $Presence['create']['moduleID']);
+        $this->assertSame('handy', $Presence['create']['name']);
+        $this->assertSame('192.168.1.60', $Presence['create']['configuration']['PingHost']);
+        $Sources = json_decode($Presence['create']['configuration']['Sources'], true);
+        $this->assertSame([IPS_GetObjectIDByIdent('EVENT', $Sniffer), IPS_GetObjectIDByIdent('LAST_REQUEST', $Wol)], array_column($Sources, 'VariableID'));
+        $this->assertSame([0, 0], array_column($Sources, 'Rule'));
+
+        // Eine Instanz, die eine dieser Variablen beobachtet, gilt als vorhanden.
+        $Instance = IPS_CreateInstance(self::PresenceID);
+        IPS_SetConfiguration($Instance, json_encode(['Sources' => json_encode([['VariableID' => IPS_GetObjectIDByIdent('EVENT', $Sniffer), 'Rule' => 0, 'ComePattern' => '', 'GoPattern' => '']]), 'PingHost' => '', 'PingInterval' => 60, 'AbsentTimeout' => 15, 'GoDelay' => 60]));
+        IPS_ApplyChanges($Instance);
+        $Values = $this->ConfiguratorValues($Conf);
+        $this->assertSame($Instance, $this->ChildRows($Values, $this->DeviceRow($Values, self::MacInput)['id'])[2]['instanceID']);
     }
 
     public function testConfiguratorShowsInstancesOfUnknownDevices(): void
@@ -230,12 +263,12 @@ class WakeOnLanTest extends TestCase
     }
 
     /**
-     * Unterzeilen eines Geräts: [Wake On LAN, DHCP Sniffer].
+     * Unterzeilen eines Geräts: [Wake On LAN, DHCP Sniffer, Network Presence].
      */
     private function ChildRows(array $Values, int $ParentID): array
     {
         $Rows = array_values(array_filter($Values, fn ($Row) => ($Row['parent'] ?? 0) === $ParentID));
-        $this->assertCount(2, $Rows);
+        $this->assertCount(3, $Rows);
         return $Rows;
     }
 }

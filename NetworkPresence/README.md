@@ -53,6 +53,9 @@ Das Modul ist Bestandteil der Library **Network Toolkit**, siehe [Haupt-README](
 
 Unter `Instanz hinzufügen` ist das Modul **Network Presence** zu finden. Je Gerät bzw. Person wird eine Instanz angelegt. Sie hat keine übergeordnete Instanz.
 
+> [!TIP]
+> Der [DHCP Configurator](../DHCPConfigurator/README.md) legt die Instanz bereits verknüpft mit dem DHCP Sniffer bzw. Wake On LAN des Geräts an, inklusive Ping auf dessen IP-Adresse.
+
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |
 | --- | --- | --- | --- | --- |
 | Quellen | Sources | string | `[]` | Liste mit Variable (`VariableID`, Standard `1` = keine Auswahl), Regel (`Rule`) und den Mustern `ComePattern`/`GoPattern`, siehe unten. |

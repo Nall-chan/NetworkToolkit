@@ -13,7 +13,7 @@ use NetworkToolkit\DHCP\Protocol;
 
 /**
  * DHCP Konfigurator: sammelt die Geräte, deren DHCP- bzw. BOOTP-Anfragen am UDP Socket (Port 67) ankommen,
- * und legt dafür Wake-on-LAN- oder DHCP-Sniffer-Instanzen an.
+ * und legt dafür Wake-On-LAN-, DHCP-Sniffer- und Network-Presence-Instanzen an.
  *
  * @author        Michael Tröger <nall4chan@gmail.com>
  * @copyright     2026 Michael Tröger
@@ -32,6 +32,10 @@ class DHCPConfigurator extends IPSModuleStrict
     public const WakeOnLanID = '{69028A70-E4E3-44C3-8285-E66D4DCBCD46}';
     /** Modul-ID DHCP Sniffer */
     public const DHCPSnifferID = '{E93BCE5E-BA95-424E-8C3A-BF6AEE6CB976}';
+    /** Modul-ID Network Presence */
+    public const PresenceID = '{04BC5422-374A-4569-9443-4298E922E802}';
+    /** Statusvariablen von DHCP Sniffer (je nach Art) und Wake On LAN, die als Quelle der Anwesenheit dienen */
+    private const SourceIdents = [self::DHCPSnifferID => ['EVENT', 'IMPULSE', 'TOGGLE'], self::WakeOnLanID => ['LAST_REQUEST']];
     /** Attribut mit den erkannten Geräten */
     private const AttributeDevices = 'Devices';
     /** Semaphore für das Attribut */
@@ -206,8 +210,66 @@ class DHCPConfigurator extends IPSModuleStrict
                     ]
                 ];
             }
+            $Values[] = ['id' => ++$ID, 'parent' => $ParentID] + $this->GetPresenceRow($Instances, $Mac, $Address, $Name, (string) ($Device['IP'] ?? ''));
         }
         return $Values;
+    }
+
+    /**
+     * Unterzeile Network Presence: Quellen sind die Variablen des DHCP Sniffers bzw. Wake On LAN dieses Geräts.
+     * Ohne eine dieser Instanzen gibt es noch keine Variable, die die Anwesenheit beobachten könnte.
+     */
+    private function GetPresenceRow(array $Instances, string $Mac, string $Address, string $Name, string $IP): array
+    {
+        $Sources = [];
+        foreach (self::SourceIdents as $ModuleID => $Idents) {
+            $InstanceID = $Instances[$ModuleID][$Mac] ?? 0;
+            foreach ($Idents as $Ident) {
+                $VariableID = ($InstanceID > 0) ? @IPS_GetObjectIDByIdent($Ident, $InstanceID) : false;
+                if (is_int($VariableID) && ($VariableID > 0)) {
+                    $Sources[] = ['VariableID' => $VariableID, 'Rule' => 0, 'ComePattern' => '', 'GoPattern' => ''];
+                }
+            }
+        }
+        $Row = [
+            'address'     => $Address,
+            'name'        => $this->Translate('Network Presence'),
+            'IP'          => '',
+            'VendorClass' => '',
+            'LastSeen'    => '',
+            'instanceID'  => $this->FindPresence(array_column($Sources, 'VariableID'))
+        ];
+        if (count($Sources) === 0) {
+            $Row['name'] = $this->Translate('Network Presence (create DHCP Sniffer or Wake On LAN first)');
+            return $Row;
+        }
+        $Row['create'] = [
+            'moduleID'      => self::PresenceID,
+            'configuration' => ['Sources' => json_encode($Sources), 'PingHost' => $IP],
+            'name'          => $Name
+        ];
+        return $Row;
+    }
+
+    /**
+     * Sucht eine Network-Presence-Instanz, die eine der Variablen beobachtet.
+     *
+     * @param int[] $VariableIDs
+     */
+    private function FindPresence(array $VariableIDs): int
+    {
+        if (count($VariableIDs) === 0) {
+            return 0;
+        }
+        foreach (IPS_GetInstanceListByModuleID(self::PresenceID) as $InstanceID) {
+            $Sources = json_decode((string) IPS_GetProperty($InstanceID, 'Sources'), true);
+            foreach (is_array($Sources) ? $Sources : [] as $Source) {
+                if (in_array((int) ($Source['VariableID'] ?? 0), $VariableIDs, true)) {
+                    return $InstanceID;
+                }
+            }
+        }
+        return 0;
     }
 
     /**
