@@ -126,21 +126,35 @@ class MagicPacket
     }
 
     /**
-     * Sendet das Paket per UDP-Broadcast.
+     * Baut das Datenpaket „Erweitert (UDP)“, mit dem der UDP Socket (Parent) das Magic Packet sendet.
      *
-     * @return string Leer bei Erfolg, sonst die Fehlermeldung des Betriebssystems
+     * Beim allgemeinen Broadcast (255.255.255.255) sendet der UDP Socket per Rundruf und ignoriert ClientIP;
+     * jede andere Adresse (auch ein gerichteter Broadcast wie 192.168.1.255) geht als ClientIP an den Socket,
+     * der dank „Rundruf erlaubt“ (SO_BROADCAST) auch dorthin senden darf.
+     *
+     * @param string $Packet Magic Packet (binär)
+     * @param string $Target Zieladresse (IPv4)
+     * @param int    $Port   Zielport
+     * @return array<string, mixed>
      */
-    public static function Send(string $Packet, string $Target, int $Port): string
+    public static function DataFlowPacket(string $Packet, string $Target, int $Port): array
     {
-        $Socket = @socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
-        if ($Socket === false) {
-            return socket_strerror(socket_last_error());
-        }
-        $Error = '';
-        if (!@socket_set_option($Socket, SOL_SOCKET, SO_BROADCAST, 1) || (@socket_sendto($Socket, $Packet, strlen($Packet), 0, $Target, $Port) !== strlen($Packet))) {
-            $Error = socket_strerror(socket_last_error($Socket));
-        }
-        socket_close($Socket);
-        return $Error;
+        $Broadcast = ($Target === Defaults::Target);
+        return [
+            'DataID'     => DataFlow::UdpTx,
+            'Buffer'     => bin2hex($Packet),
+            'ClientIP'   => $Broadcast ? '' : $Target,
+            'ClientPort' => $Port,
+            'Broadcast'  => $Broadcast
+        ];
     }
+}
+
+/**
+ * Datenfluss zum UDP Socket.
+ */
+class DataFlow
+{
+    /** TX-Paket „Erweitert (UDP)“ des UDP Socket (Buffer, ClientIP, ClientPort, Broadcast) */
+    public const UdpTx = '{8E4D9B23-E0F2-1E05-41D8-C21EA53B8706}';
 }

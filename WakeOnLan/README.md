@@ -31,7 +31,7 @@ Weckt ein Gerät per Magic Packet (Wake-on-LAN), zeigt per Ping, ob es erreichba
 - Nach dem Aufwecken pingt die Instanz zwei Minuten lang alle 5 Sekunden, bis das Gerät antwortet. So ist schnell sichtbar, ob das Hochfahren geklappt hat.
 - Hört am UDP Socket (Port 67) mit, wann das Gerät per DHCP oder BOOTP eine IP-Adresse anfragt (wie der [DHCP Sniffer](../DHCPSniffer/README.md)), und zeigt Zeitpunkt und Adresse an.
 
-Das Magic Packet sendet die Instanz direkt, ohne eigene übergeordnete Instanz. Sie hängt nur zum Mithören der DHCP-Anfragen am UDP Socket.
+Mithören und Senden laufen über denselben UDP Socket: Er empfängt die DHCP-Anfragen und sendet auch das Magic Packet. Ist der UDP Socket nicht aktiv, kann die Instanz nicht wecken und meldet einen Fehler.
 
 ## 2. Voraussetzungen
 

@@ -199,14 +199,15 @@ class WakeOnLAN extends IPSModuleStrict
             echo $this->Translate('Invalid target address') . PHP_EOL;
             return false;
         }
-        $Port = $this->ReadPropertyInteger(Property::Port);
-        $this->SendDebug('Wake', $Target . ':' . $Port . ' ' . $Mac, 0);
-        $Error = MagicPacket::Send(MagicPacket::Build($Mac), $Target, $Port);
-        if ($Error !== '') {
-            $this->SendDebug('Error', $Error, 0);
-            echo sprintf($this->Translate('Magic packet could not be sent: %s'), $Error) . PHP_EOL;
+        // Gesendet wird über den UDP Socket (Parent), nicht über einen eigenen Socket.
+        if (!$this->HasActiveParent()) {
+            echo $this->Translate('Magic packet could not be sent: UDP Socket is not active') . PHP_EOL;
             return false;
         }
+        $Port = $this->ReadPropertyInteger(Property::Port);
+        $this->SendDebug('Wake', $Target . ':' . $Port . ' ' . $Mac, 0);
+        // Sendefehler des UDP Socket meldet Symcon selbst an den Aufrufer.
+        $this->SendDataToParent(json_encode(MagicPacket::DataFlowPacket(MagicPacket::Build($Mac), $Target, $Port)));
         // Danach öfter pingen, damit das Hochfahren schnell sichtbar wird.
         $this->FastPingUntil = time() + Timing::FastPingDuration;
         $this->UpdatePingTimer();

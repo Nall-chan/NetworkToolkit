@@ -17,7 +17,7 @@
             "Invalid MAC address": "Ungültige MAC-Adresse",
             "Invalid target address": "Ungültige Zieladresse",
             "No valid MAC address configured": "Keine gültige MAC-Adresse eingetragen",
-            "Magic packet could not be sent: %s": "Magic Packet konnte nicht gesendet werden: %s",
+            "Magic packet could not be sent: UDP Socket is not active": "Magic Packet konnte nicht gesendet werden: UDP Socket ist nicht aktiv",
             "Invalid Ident: %s": "Ungültiger Ident: %s",
             "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:"
         }

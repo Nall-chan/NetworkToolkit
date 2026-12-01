@@ -92,6 +92,51 @@ class WakeOnLanTest extends TestCase
         $this->assertFalse($Intf->Wake());
     }
 
+    public function testDataFlowPacket(): void
+    {
+        $Packet = MagicPacket::Build(self::Mac);
+        // Allgemeiner Broadcast: Rundruf des UDP Socket, ClientIP leer.
+        $this->assertSame([
+            'DataID'     => '{8E4D9B23-E0F2-1E05-41D8-C21EA53B8706}',
+            'Buffer'     => bin2hex($Packet),
+            'ClientIP'   => '',
+            'ClientPort' => 9,
+            'Broadcast'  => true
+        ], MagicPacket::DataFlowPacket($Packet, '255.255.255.255', 9));
+        // Gerichteter Broadcast und Unicast gehen als ClientIP an den Socket.
+        $Data = MagicPacket::DataFlowPacket($Packet, '192.168.1.255', 7);
+        $this->assertSame('192.168.1.255', $Data['ClientIP']);
+        $this->assertSame(7, $Data['ClientPort']);
+        $this->assertFalse($Data['Broadcast']);
+    }
+
+    public function testWakeSendsViaParent(): void
+    {
+        IPS\ModuleLoader::loadLibrary(__DIR__ . '/stubs/IOStubs/library.json');
+        $Socket = IPS_CreateInstance('{82347F20-F541-41E1-AC5B-A636FD3AE2D8}');
+        IPS_SetConfiguration($Socket, json_encode(['Open' => true, 'BindPort' => 67, 'EnableBroadcast' => true]));
+        IPS_ApplyChanges($Socket);
+        $Iid = IPS_CreateInstance(self::WakeOnLanID);
+        IPS_ConnectInstance($Iid, $Socket);
+        $this->Configure($Iid, ['Address' => self::MacInput, 'Target' => '192.168.1.255']);
+        $this->assertTrue(IPS\InstanceManager::getInstanceInterface($Iid)->Wake());
+        $Sent = IPS\InstanceManager::getInstanceInterface($Socket)->PopPacket();
+        // Der Kernel dekodiert den Hex-Buffer für das (klassische) IO.
+        $this->assertSame(MagicPacket::Build(self::Mac), $Sent['Buffer']);
+        $this->assertSame('192.168.1.255', $Sent['ClientIP']);
+        $this->assertSame(9, $Sent['ClientPort']);
+        $this->assertSame(0, $Sent['Broadcast']);
+    }
+
+    public function testWakeWithoutActiveParentFails(): void
+    {
+        $Iid = IPS_CreateInstance(self::WakeOnLanID);
+        $this->Configure($Iid, ['Address' => self::MacInput]);
+        $Intf = IPS\InstanceManager::getInstanceInterface($Iid);
+        $this->expectOutputString($Intf->Translate('Magic packet could not be sent: UDP Socket is not active') . PHP_EOL);
+        $this->assertFalse($Intf->Wake());
+    }
+
     // --- DHCP Konfigurator ---
 
     public function testConfiguratorCollectsDevices(): void
