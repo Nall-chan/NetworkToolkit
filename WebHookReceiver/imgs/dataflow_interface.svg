@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="900" height="440" viewBox="0 0 900 440">
+  <title>WebHook Receiver – Schnittstellen</title>
+  <defs>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+    <marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#57606a"/>
+    </marker>
+    <style type="text/css">
+      text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+      .h { font-size: 14px; font-weight: bold; }
+      .s { font-size: 12px; }
+      .m { font-size: 12px; fill: #57606a; }
+      .title { font-size: 17px; font-weight: bold; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+      .id { font-family: Consolas, "Courier New", monospace; font-size: 11px; fill: #57606a; }
+      .ln { stroke: #57606a; stroke-width: 1.5; fill: none; }
+      .panel { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+      .orange { fill: #fff1e5; stroke: #fb8f44; stroke-width: 1.2; }
+      .green { fill: #dafbe1; stroke: #4ac26b; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="899" height="439" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text class="title" x="450" y="32" text-anchor="middle">Schnittstellen zu untergeordneten Instanzen</text>
+
+  <rect class="orange" x="40" y="50" width="820" height="50" rx="8"/>
+  <text class="h" x="450" y="80" text-anchor="middle">WebHook Receiver · HTTP Server · HTTP Request Splitter</text>
+
+  <!-- arrows -->
+  <line class="ln" x1="60" y1="102" x2="60" y2="328" marker-end="url(#ae)"/>
+  <line class="ln" x1="840" y1="330" x2="840" y2="104" marker-end="url(#ae)"/>
+  <line class="ln" x1="60" y1="330" x2="840" y2="330"/>
+
+  <!-- RX own interface -->
+  <rect class="panel" x="80" y="125" width="360" height="194" rx="6"/>
+  <text class="h" x="94" y="147">Eigene Schnittstelle (ReceiveData)</text>
+  <text class="id" x="94" y="165">RX {51DAD13C-F793-4E7A-845B-F53DC91877AA}</text>
+  <text class="mono" x="94" y="189">Method</text>
+  <text class="mono" x="184" y="189">in Großbuchstaben</text>
+  <text class="mono" x="94" y="207">Path</text>
+  <text class="mono" x="184" y="207">ohne Token, z. B. /kueche</text>
+  <text class="mono" x="94" y="225">Query</text>
+  <text class="mono" x="184" y="225">Objekt</text>
+  <text class="mono" x="94" y="243">Headers</text>
+  <text class="mono" x="184" y="243">Objekt, ohne Authorization</text>
+  <text class="mono" x="94" y="261">ClientIP</text>
+  <text class="mono" x="94" y="279">Buffer</text>
+  <text class="mono" x="184" y="279">Body, Hex-kodiert</text>
+  <text class="m" x="94" y="305">Einfache Schnittstelle: nur Buffer (Payload)</text>
+
+  <!-- answer panel -->
+  <rect class="panel" x="460" y="125" width="360" height="194" rx="6"/>
+  <text class="h" x="474" y="147">Antwort (Rückgabe von ReceiveData)</text>
+  <text class="id" x="474" y="165">kein SendDataToParent</text>
+  <text class="mono" x="474" y="189">''</text>
+  <text class="mono" x="564" y="189">eingestellte Antwort</text>
+  <text class="mono" x="474" y="207">Text</text>
+  <text class="mono" x="564" y="207">als Body der Antwort</text>
+  <text class="mono" x="474" y="231">JSON-Objekt:</text>
+  <text class="mono" x="474" y="249">Body</text>
+  <text class="mono" x="564" y="249">Pflicht</text>
+  <text class="mono" x="474" y="267">Code</text>
+  <text class="mono" x="564" y="267">optional, z. B. 200</text>
+  <text class="mono" x="474" y="285">ContentType</text>
+  <text class="mono" x="564" y="285">optional</text>
+  <text class="m" x="474" y="305">Die erste Antwort eines Kindes zählt.</text>
+
+  <!-- child -->
+  <line class="ln" x1="450" y1="332" x2="450" y2="358" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <rect class="green" x="225" y="360" width="450" height="56" rx="8"/>
+  <text class="h" x="450" y="383" text-anchor="middle">eigenes Modul</text>
+  <text class="s" x="450" y="403" text-anchor="middle">parentRequirements {F900ADD6-3621-4BE5-8698-6F00D623BD49}</text>
+</svg>

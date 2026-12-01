@@ -34,6 +34,8 @@ Gibt nur HTTP-Anfragen mit passendem Pfad und/oder Query-Parameter an seine unte
 
 Beispiel: Ein HTTP Server auf Port 8080 mit zwei Splittern. `/wetter` geht an einen JSON Decoder für die Wetterstation, `/strom?zaehler=1` an einen zweiten JSON Decoder.
 
+![Datenfluss mit HTTP Request Splittern](imgs/dataflow_example.svg)
+
 ## 2. Voraussetzungen
 
 - Symcon ab Version 9.0

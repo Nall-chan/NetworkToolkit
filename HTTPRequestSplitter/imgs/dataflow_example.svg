@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="960" height="620" viewBox="0 0 960 620">
+  <title>HTTP Request Splitter – Datenfluss Beispiel</title>
+  <defs>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+    <marker id="as" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M10,0 L0,5 L10,10 z" fill="#57606a"/>
+    </marker>
+    <style type="text/css">
+      text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+      .h { font-size: 14px; font-weight: bold; }
+      .s { font-size: 12px; }
+      .m { font-size: 12px; fill: #57606a; }
+      .title { font-size: 18px; font-weight: bold; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+      .ln { stroke: #57606a; stroke-width: 1.5; fill: none; }
+      .dash { stroke: #8c959f; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+      .gray { fill: #f0f2f4; stroke: #8c959f; stroke-width: 1.2; }
+      .blue { fill: #ddf4ff; stroke: #54aeff; stroke-width: 1.2; }
+      .orange { fill: #fff1e5; stroke: #fb8f44; stroke-width: 1.2; }
+      .green { fill: #dafbe1; stroke: #4ac26b; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="959" height="619" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text class="title" x="480" y="34" text-anchor="middle">HTTP Request Splitter – Beispiel</text>
+
+  <!-- clients -->
+  <rect class="gray" x="230" y="56" width="500" height="58" rx="8"/>
+  <text class="h" x="480" y="80" text-anchor="middle">Absender</text>
+  <text class="mono" x="480" y="101" text-anchor="middle">:8080/wetter/garten · :8080/strom?zaehler=1</text>
+
+  <line class="ln" x1="480" y1="116" x2="480" y2="164" marker-start="url(#as)" marker-end="url(#ae)"/>
+
+  <!-- receiver -->
+  <rect class="blue" x="230" y="166" width="500" height="58" rx="8"/>
+  <text class="h" x="480" y="190" text-anchor="middle">HTTP Server (am Server Socket) oder WebHook Receiver</text>
+  <text class="s" x="480" y="211" text-anchor="middle">prüft die Anfrage und gibt sie an alle Splitter weiter</text>
+
+  <!-- branches to splitters -->
+  <line class="ln" x1="330" y1="226" x2="190" y2="284" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <line class="ln" x1="480" y1="226" x2="480" y2="284" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <line class="dash" x1="630" y1="226" x2="770" y2="284" marker-end="url(#ae)"/>
+
+  <!-- splitter 1 -->
+  <rect class="orange" x="40" y="286" width="290" height="94" rx="8"/>
+  <text class="h" x="185" y="310" text-anchor="middle">HTTP Request Splitter</text>
+  <text class="mono" x="185" y="332" text-anchor="middle">Pfad /wetter, Unterpfade</text>
+  <text class="mono" x="185" y="350" text-anchor="middle">Pfad entfernen</text>
+  <text class="s" x="185" y="370" text-anchor="middle">Kind sieht /garten</text>
+
+  <!-- splitter 2 -->
+  <rect class="orange" x="335" y="286" width="290" height="94" rx="8"/>
+  <text class="h" x="480" y="310" text-anchor="middle">HTTP Request Splitter</text>
+  <text class="mono" x="480" y="332" text-anchor="middle">Pfad /strom</text>
+  <text class="mono" x="480" y="350" text-anchor="middle">Query zaehler = 1</text>
+  <text class="s" x="480" y="370" text-anchor="middle">Kind erhält die Query als JSON</text>
+
+  <!-- no match -->
+  <rect class="gray" x="630" y="286" width="290" height="94" rx="8"/>
+  <text class="h" x="775" y="310" text-anchor="middle">kein Splitter passt</text>
+  <text class="s" x="775" y="332" text-anchor="middle">z. B. /licht</text>
+  <text class="s" x="775" y="352" text-anchor="middle">Antwort des HTTP Server bzw.</text>
+  <text class="s" x="775" y="370" text-anchor="middle">WebHook Receiver (z. B. 200 OK)</text>
+
+  <!-- children -->
+  <line class="ln" x1="185" y1="382" x2="185" y2="434" marker-start="url(#as)" marker-end="url(#ae)"/>
+  <line class="ln" x1="480" y1="382" x2="480" y2="434" marker-start="url(#as)" marker-end="url(#ae)"/>
+
+  <rect class="green" x="40" y="436" width="290" height="94" rx="8"/>
+  <text class="h" x="185" y="462" text-anchor="middle">JSON Decoder</text>
+  <text class="s" x="185" y="484" text-anchor="middle">Wetterstation</text>
+  <text class="m" x="185" y="512" text-anchor="middle">oder ein weiterer Splitter</text>
+
+  <rect class="green" x="335" y="436" width="290" height="94" rx="8"/>
+  <text class="h" x="480" y="462" text-anchor="middle">JSON Decoder</text>
+  <text class="mono" x="480" y="484" text-anchor="middle">{"zaehler":"1", …}</text>
+  <text class="m" x="480" y="512" text-anchor="middle">Stromzähler</text>
+
+  <rect class="panel" x="630" y="436" width="290" height="94" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <text class="h" x="644" y="460">Antwort</text>
+  <text class="s" x="644" y="482">Liefert ein Kind in ReceiveData einen</text>
+  <text class="s" x="644" y="500">Text zurück, geht er über den Splitter</text>
+  <text class="s" x="644" y="518">an den Absender.</text>
+
+  <text class="m" x="480" y="580" text-anchor="middle">Jeder Splitter prüft die Anfrage für sich; passen mehrere, erhalten alle die Anfrage.</text>
+</svg>

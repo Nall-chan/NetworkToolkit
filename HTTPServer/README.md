@@ -53,6 +53,10 @@ Unter `Instanz hinzufügen` ist das Modul **HTTP Server** zu finden. Beim Anlege
 
 Die Eigenschaften sind dieselben wie beim [WebHook Receiver](../WebHookReceiver/README.md#4-einrichten-der-instanzen-in-symcon), ohne den Namen des Hooks: Daten für einfache Kinder (`Payload`), erlaubte Methoden, erlaubte Absender, Authentifizierung, HMAC-Signatur und Antwort. Der Pfad der Anfrage (z.B. `/wetter/garten`) wird an die Kinder weitergegeben; bei Token im Pfad steht das Token vor dem Pfad (`/<Token>/wetter`).
 
+![Datenfluss des HTTP Servers](imgs/dataflow_overview.svg)
+
+Der HTTP Server hängt an einem Server Socket und gibt jede Anfrage an alle untergeordneten Instanzen weiter, nach denselben Regeln wie der [WebHook Receiver](../WebHookReceiver/README.md#datenfluss). Die Schnittstelle für eigene Module steht dort unter [Eigene Schnittstelle für Entwickler](../WebHookReceiver/README.md#eigene-schnittstelle-für-entwickler).
+
 | Status | Bedeutung |
 | --- | --- |
 | 102 | Aktiv |

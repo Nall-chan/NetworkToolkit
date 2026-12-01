@@ -15,6 +15,7 @@ Nimmt Anfragen an einem WebHook von Symcon an und gibt sie in den Datenfluss wei
 - [2. Voraussetzungen](#2-voraussetzungen)
 - [3. Software-Installation](#3-software-installation)
 - [4. Einrichten der Instanzen in Symcon](#4-einrichten-der-instanzen-in-symcon)
+  - [Datenfluss](#datenfluss)
   - [Absicherung](#absicherung)
   - [Antwort](#antwort)
   - [Eigene Schnittstelle für Entwickler](#eigene-schnittstelle-für-entwickler)
@@ -82,6 +83,12 @@ Beispiel: Ein Gerät ruft `http://192.168.1.10:3777/hook/wetter?temp=21.5&hum=55
 
 Das Formular zeigt nur die Felder, die zur gewählten Authentifizierung gehören. Die Liste **Adressen** zeigt die vollständigen Adressen (bei Token im Pfad mit Token), ein Klick zeigt sie in einem Fenster zum Kopieren. Bei Token im Pfad und Bearer-Token zeigt das Feld **Token** das Token bzw. die fertige Header-Zeile `Authorization: Bearer …`. **Token erneuern** macht das bisherige Token ungültig.
 
+### Datenfluss
+
+![Datenfluss des WebHook Receivers](imgs/dataflow_overview.svg)
+
+Der WebHook Receiver hat keine übergeordnete Instanz im Datenfluss, er erhält die Anfragen vom Webserver von Symcon über den Hook. Jede Anfrage geht an alle untergeordneten Instanzen: einfache Instanzen (z.B. JSON Decoder) erhalten die Daten nach der Einstellung `Payload`, eigene Module und der [HTTP Request Splitter](../HTTPRequestSplitter/README.md) die ganze Anfrage. Antworten gehen über die Rückgabe von `ReceiveData` an den Absender zurück.
+
 ### Absicherung
 
 Die Prüfungen laufen in dieser Reihenfolge:
@@ -106,7 +113,11 @@ return json_encode(['Code' => 200, 'ContentType' => 'application/json', 'Body' =
 
 ### Eigene Schnittstelle für Entwickler
 
-Eigene Module verbinden sich mit `parentRequirements` `{F900ADD6-3621-4BE5-8698-6F00D623BD49}` und `implemented` `{51DAD13C-F793-4E7A-845B-F53DC91877AA}`. Sie erhalten:
+Eigene Module verbinden sich mit `parentRequirements` `{F900ADD6-3621-4BE5-8698-6F00D623BD49}` und `implemented` `{51DAD13C-F793-4E7A-845B-F53DC91877AA}`. Dieselbe Schnittstelle bieten der [HTTP Server](../HTTPServer/README.md) und der [HTTP Request Splitter](../HTTPRequestSplitter/README.md).
+
+![Schnittstellen zu untergeordneten Instanzen](imgs/dataflow_interface.svg)
+
+Sie erhalten:
 
 | Feld | Inhalt |
 | --- | --- |
