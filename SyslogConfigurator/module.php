@@ -94,6 +94,11 @@ class SyslogConfigurator extends IPSModuleStrict
         foreach ($this->GetSenders() as $Host => $Sender) {
             $Host = (string) $Host;
             $Name = ($Sender[Field::HostName] ?? '') !== '' ? $Sender[Field::HostName] : $Host;
+            // Erste Instanz mit genau diesem Absender; weitere (z.B. mit anderem Schweregrad) folgen unten.
+            $InstanceID = array_search($Host, $Instances, true);
+            if ($InstanceID !== false) {
+                unset($Instances[$InstanceID]);
+            }
             $Values[] = [
                 'address'    => $Host,
                 'name'       => $Name,
@@ -101,19 +106,18 @@ class SyslogConfigurator extends IPSModuleStrict
                 'Count'      => $Sender['Count'] ?? 0,
                 'Message'    => $Sender[Field::Message] ?? '',
                 'LastSeen'   => date('Y-m-d H:i:s', (int) ($Sender['LastSeen'] ?? 0)),
-                'instanceID' => $Instances[$Host] ?? 0,
+                'instanceID' => ($InstanceID === false) ? 0 : $InstanceID,
                 'create'     => [
                     'moduleID'      => GUID::Device,
                     'configuration' => [DeviceProperty::Host => $Host],
                     'name'          => $Name
                 ]
             ];
-            unset($Instances[$Host]);
         }
-        // Vorhandene Geräte, deren Absender seit dem Start nichts gesendet hat.
-        foreach ($Instances as $Host => $InstanceID) {
+        // Übrige Instanzen: Absender seit dem Start still, ohne Absender (alle) oder weitere Instanz zum selben Absender.
+        foreach ($Instances as $InstanceID => $Host) {
             $Values[] = [
-                'address'    => (string) $Host,
+                'address'    => ($Host !== '') ? $Host : $this->Translate('(all senders)'),
                 'name'       => IPS_GetName($InstanceID),
                 'AppName'    => '',
                 'Count'      => 0,
@@ -161,21 +165,17 @@ class SyslogConfigurator extends IPSModuleStrict
     }
 
     /**
-     * Syslog Devices am selben Syslog Server mit eingetragenem Absender, Schlüssel ist die IP-Adresse.
+     * Alle Syslog Devices am selben Syslog Server, auch ohne Absender oder mit doppeltem Absender.
      *
-     * @return array<string, int>
+     * @return array<int, string> Instanz-ID => Absender ('' = alle Absender)
      */
     private function GetExistingInstances(): array
     {
         $Parent = IPS_GetInstance($this->InstanceID)['ConnectionID'];
         $Instances = [];
         foreach (IPS_GetInstanceListByModuleID(GUID::Device) as $InstanceID) {
-            if (IPS_GetInstance($InstanceID)['ConnectionID'] !== $Parent) {
-                continue;
-            }
-            $Host = trim((string) IPS_GetProperty($InstanceID, DeviceProperty::Host));
-            if ($Host !== '') {
-                $Instances[$Host] = $InstanceID;
+            if (IPS_GetInstance($InstanceID)['ConnectionID'] === $Parent) {
+                $Instances[$InstanceID] = trim((string) IPS_GetProperty($InstanceID, DeviceProperty::Host));
             }
         }
         return $Instances;

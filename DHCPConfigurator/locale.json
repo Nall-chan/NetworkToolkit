@@ -14,7 +14,8 @@
             "Invalid Ident: %s": "Ungültiger Ident: %s",
             "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:",
             "Network Presence": "Network Presence (Anwesenheit)",
-            "Network Presence (create DHCP Sniffer or Wake On LAN first)": "Network Presence (zuerst DHCP Sniffer oder Wake On LAN anlegen)"
+            "Network Presence (create DHCP Sniffer or Wake On LAN first)": "Network Presence (zuerst DHCP Sniffer oder Wake On LAN anlegen)",
+            "(no MAC address)": "(keine MAC-Adresse)"
         }
     }
 }

@@ -93,6 +93,11 @@ class SNMPTrapConfigurator extends IPSModuleStrict
         $Values = [];
         foreach ($this->GetSenders() as $Host => $Sender) {
             $Host = (string) $Host;
+            // Erste Instanz mit genau diesem Absender; weitere (z.B. mit anderem OID-Filter) folgen unten.
+            $InstanceID = array_search($Host, $Instances, true);
+            if ($InstanceID !== false) {
+                unset($Instances[$InstanceID]);
+            }
             $Values[] = [
                 'address'    => $Host,
                 'name'       => $Host,
@@ -101,18 +106,18 @@ class SNMPTrapConfigurator extends IPSModuleStrict
                 'TrapOID'    => $Sender[Field::TrapOID] ?? '',
                 'Count'      => $Sender['Count'] ?? 0,
                 'LastSeen'   => date('Y-m-d H:i:s', (int) ($Sender['LastSeen'] ?? 0)),
-                'instanceID' => $Instances[$Host] ?? 0,
+                'instanceID' => ($InstanceID === false) ? 0 : $InstanceID,
                 'create'     => [
                     'moduleID'      => GUID::Device,
                     'configuration' => [DeviceProperty::Host => $Host],
                     'name'          => 'SNMP ' . $Host
                 ]
             ];
-            unset($Instances[$Host]);
         }
-        foreach ($Instances as $Host => $InstanceID) {
+        // Übrige Instanzen: Absender seit dem Start still, ohne Absender (alle) oder weitere Instanz zum selben Absender.
+        foreach ($Instances as $InstanceID => $Host) {
             $Values[] = [
-                'address'    => (string) $Host,
+                'address'    => ($Host !== '') ? $Host : $this->Translate('(all senders)'),
                 'name'       => IPS_GetName($InstanceID),
                 'Version'    => '',
                 'User'       => '',
@@ -138,21 +143,17 @@ class SNMPTrapConfigurator extends IPSModuleStrict
     }
 
     /**
-     * SNMP Trap Devices am selben Server mit eingetragenem Absender (ohne OID-Filter), Schlüssel ist die IP-Adresse.
+     * Alle SNMP Trap Devices am selben Server, auch ohne Absender oder mit doppeltem Absender.
      *
-     * @return array<string, int>
+     * @return array<int, string> Instanz-ID => Absender ('' = alle Absender)
      */
     private function GetExistingInstances(): array
     {
         $Parent = IPS_GetInstance($this->InstanceID)['ConnectionID'];
         $Instances = [];
         foreach (IPS_GetInstanceListByModuleID(GUID::Device) as $InstanceID) {
-            if (IPS_GetInstance($InstanceID)['ConnectionID'] !== $Parent) {
-                continue;
-            }
-            $Host = trim((string) IPS_GetProperty($InstanceID, DeviceProperty::Host));
-            if (($Host !== '') && !isset($Instances[$Host])) {
-                $Instances[$Host] = $InstanceID;
+            if (IPS_GetInstance($InstanceID)['ConnectionID'] === $Parent) {
+                $Instances[$InstanceID] = trim((string) IPS_GetProperty($InstanceID, DeviceProperty::Host));
             }
         }
         return $Instances;

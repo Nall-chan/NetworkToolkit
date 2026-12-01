@@ -252,6 +252,23 @@ class WakeOnLanTest extends TestCase
         $this->assertSame([], $this->ConfiguratorValues($Iid));
     }
 
+    public function testConfiguratorListsInstancesWithoutOrDuplicateMac(): void
+    {
+        $Conf = IPS_CreateInstance(self::ConfiguratorID);
+        IPS_ApplyChanges($Conf);
+        $Empty = IPS_CreateInstance(self::SnifferID);
+        $First = IPS_CreateInstance(self::SnifferID);
+        $this->Configure($First, ['Address' => '0A:00:00:00:00:02']);
+        $Second = IPS_CreateInstance(self::SnifferID);
+        $this->Configure($Second, ['Address' => '0a-00-00-00-00-02']);
+        $Values = $this->ConfiguratorValues($Conf);
+        $SnifferRow = $this->ChildRows($Values, $this->DeviceRow($Values, '0A:00:00:00:00:02')['id'])[1];
+        $this->assertSame($First, $SnifferRow['instanceID']);
+        $Others = array_values(array_filter($Values, fn ($Row) => in_array($Row['instanceID'] ?? 0, [$Empty, $Second], true) && !isset($Row['parent'])));
+        $this->assertSame(['(no MAC address)', '0a-00-00-00-00-02'], array_column($Others, 'address'));
+        $this->assertArrayNotHasKey('create', $Others[0]);
+    }
+
     // --- Hilfsfunktionen ---
 
     /**

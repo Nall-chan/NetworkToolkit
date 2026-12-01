@@ -151,6 +151,20 @@ class SyslogTest extends TestCase
         $this->assertArrayNotHasKey('create', $Values[1]);
     }
 
+    public function testConfiguratorListsAllInstances(): void
+    {
+        $All = $this->CreateDevice(['Host' => '']);
+        $First = $this->CreateDevice(['Host' => self::Host]);
+        $Second = $this->CreateDevice(['Host' => self::Host]);
+        $Configurator = IPS_CreateInstance(GUID::Configurator);
+        IPS_ConnectInstance($Configurator, $this->Server);
+        IPS_ApplyChanges($Configurator);
+        $this->Udp(self::Host, '<14>app: one');
+        $Values = json_decode(IPS\InstanceManager::getInstanceInterface($Configurator)->GetConfigurationForm(), true)['actions'][0]['values'];
+        $this->assertSame([$First, $All, $Second], array_column($Values, 'instanceID'));
+        $this->assertSame([self::Host, '(all senders)', self::Host], array_column($Values, 'address'));
+    }
+
     // --- Hilfsfunktionen ---
 
     private function CreateDevice(array $Config): int

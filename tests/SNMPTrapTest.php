@@ -120,6 +120,20 @@ class SNMPTrapTest extends TestCase
         $this->assertSame($Existing, $Values[1]['instanceID']);
     }
 
+    public function testConfiguratorListsAllInstances(): void
+    {
+        $All = $this->CreateDevice(['Host' => '']);
+        $First = $this->CreateDevice(['Host' => self::Host]);
+        $Second = $this->CreateDevice(['Host' => self::Host, 'TrapOID' => '1.3.6.1.6.3.1.1.5']);
+        $Configurator = IPS_CreateInstance(GUID::Configurator);
+        IPS_ConnectInstance($Configurator, $this->Server);
+        IPS_ApplyChanges($Configurator);
+        $this->Udp(self::Host, $this->Packet('v2c'));
+        $Values = json_decode(IPS\InstanceManager::getInstanceInterface($Configurator)->GetConfigurationForm(), true)['actions'][0]['values'];
+        $this->assertSame([$First, $All, $Second], array_column($Values, 'instanceID'));
+        $this->assertSame([self::Host, '(all senders)', self::Host], array_column($Values, 'address'));
+    }
+
     // --- Hilfsfunktionen ---
 
     private function ConfigureServer(array $Config): void

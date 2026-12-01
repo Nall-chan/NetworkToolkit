@@ -168,7 +168,8 @@ class DHCPConfigurator extends IPSModuleStrict
      */
     private function GetConfiguratorValues(): array
     {
-        $Instances = $this->GetExistingInstances();
+        $Others = [];
+        $Instances = $this->GetExistingInstances($Others);
         $Devices = $this->ReadDevices();
         // Geräte, die nur als Instanz bekannt sind, ohne Angaben ergänzen.
         foreach ([self::WakeOnLanID, self::DHCPSnifferID] as $ModuleID) {
@@ -211,6 +212,18 @@ class DHCPConfigurator extends IPSModuleStrict
                 ];
             }
             $Values[] = ['id' => ++$ID, 'parent' => $ParentID] + $this->GetPresenceRow($Instances, $Mac, $Address, $Name, (string) ($Device['IP'] ?? ''));
+        }
+        // Übrige Instanzen ohne gültige MAC-Adresse oder als weitere Instanz zur selben MAC, damit keine aus der Liste fällt.
+        foreach ($Others as $InstanceID => $Address) {
+            $Values[] = [
+                'id'          => ++$ID,
+                'address'     => ($Address !== '') ? $Address : $this->Translate('(no MAC address)'),
+                'name'        => IPS_GetName($InstanceID),
+                'IP'          => '',
+                'VendorClass' => '',
+                'LastSeen'    => '',
+                'instanceID'  => $InstanceID
+            ];
         }
         return $Values;
     }
@@ -275,9 +288,10 @@ class DHCPConfigurator extends IPSModuleStrict
     /**
      * Wake-On-LAN- und DHCP-Sniffer-Instanzen am selben UDP Socket, je Modul mit der MAC als Schlüssel.
      *
+     * @param  array<int, string> $Others erhält die übrigen Instanzen (ohne gültige MAC oder doppelt), Instanz-ID => eingetragene Adresse
      * @return array<string, array<string, int>>
      */
-    private function GetExistingInstances(): array
+    private function GetExistingInstances(array &$Others): array
     {
         $Parent = IPS_GetInstance($this->InstanceID)['ConnectionID'];
         $Instances = [self::WakeOnLanID => [], self::DHCPSnifferID => []];
@@ -286,9 +300,12 @@ class DHCPConfigurator extends IPSModuleStrict
                 if (IPS_GetInstance($InstanceID)['ConnectionID'] !== $Parent) {
                     continue;
                 }
-                $Mac = Mac::Normalize((string) IPS_GetProperty($InstanceID, 'Address'));
+                $Address = trim((string) IPS_GetProperty($InstanceID, 'Address'));
+                $Mac = Mac::Normalize($Address);
                 if (($Mac !== null) && ($Mac !== '') && !isset($Instances[$ModuleID][$Mac])) {
                     $Instances[$ModuleID][$Mac] = $InstanceID;
+                } else {
+                    $Others[$InstanceID] = $Address;
                 }
             }
         }
