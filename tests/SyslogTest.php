@@ -128,6 +128,36 @@ class SyslogTest extends TestCase
 
     // --- Configurator ---
 
+    public function testConfiguratorSummaryAfterKernelStarted(): void
+    {
+        $Configurator = IPS_CreateInstance(GUID::Configurator);
+        IPS_ConnectInstance($Configurator, $this->Server);
+        IPS_ApplyChanges($Configurator);
+        IPS\ObjectManager::setSummary($Configurator, '');
+        IPS\InstanceManager::getInstanceInterface($Configurator)->MessageSink(time(), 0, IPS_KERNELSTARTED, []);
+        $this->assertSame('UDP 514', IPS_GetObject($Configurator)['ObjectSummary']);
+    }
+
+    /**
+     * Die Stubs liefern immer KR_READY: Den Schutz vor Zugriffen auf andere Instanzen beim Start am Quelltext prüfen.
+     */
+    public function testConfiguratorWaitsForKernelReady(): void
+    {
+        $Source = (string) file_get_contents(dirname(__DIR__) . '/SyslogConfigurator/module.php');
+        $this->assertStringContainsString('$this->RegisterMessage(0, IPS_KERNELSTARTED);', $Source);
+        foreach (['ApplyChanges(): void', 'MessageSink(int $TimeStamp', 'GetConfiguratorValues(): array'] as $Function) {
+            $Body = substr($Source, (int) strpos($Source, $Function));
+            $Guard = strpos($Body, 'IPS_GetKernelRunlevel() != KR_READY');
+            $this->assertNotFalse($Guard, $Function);
+            foreach (['GetServerSummary()', 'GetExistingInstances()'] as $Access) {
+                $Use = strpos($Body, $Access);
+                if ($Use !== false) {
+                    $this->assertLessThan($Use, $Guard, $Function . ' / ' . $Access);
+                }
+            }
+        }
+    }
+
     public function testConfiguratorListsSenders(): void
     {
         $Existing = $this->CreateDevice(['Host' => self::OtherHost]);

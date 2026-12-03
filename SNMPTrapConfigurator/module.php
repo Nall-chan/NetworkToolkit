@@ -34,17 +34,22 @@ class SNMPTrapConfigurator extends IPSModuleStrict
      */
     public function ApplyChanges(): void
     {
+        $this->RegisterMessage(0, IPS_KERNELSTARTED);
         parent::ApplyChanges();
         // Der Konfigurator braucht keine Traps, die Liste fragt er beim Server ab.
         $this->SetReceiveDataFilter('.*"DataID":"\{00000000-0000-0000-0000-000000000000\}".*');
         $this->RegisterMessage($this->InstanceID, FM_CONNECT);
         $this->RegisterMessage($this->InstanceID, FM_DISCONNECT);
-        $this->SetSummary($this->GetServerSummary());
         $this->SetStatus(IS_ACTIVE);
+        // Andere Instanzen (Socket) erst ab KR_READY lesen, beim Start fehlt ihnen noch die Schnittstelle.
+        if (IPS_GetKernelRunlevel() != KR_READY) {
+            return;
+        }
+        $this->SetSummary($this->GetServerSummary());
     }
 
     /**
-     * Zusammenfassung bei Wechsel des Servers aktualisieren.
+     * Zusammenfassung nach dem Start und bei Wechsel des Servers aktualisieren.
      *
      * @param  int $TimeStamp
      * @param  int $SenderID
@@ -54,7 +59,10 @@ class SNMPTrapConfigurator extends IPSModuleStrict
      */
     public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
     {
-        if (($Message === FM_CONNECT) || ($Message === FM_DISCONNECT)) {
+        if (IPS_GetKernelRunlevel() != KR_READY) {
+            return;
+        }
+        if (($Message === IPS_KERNELSTARTED) || ($Message === FM_CONNECT) || ($Message === FM_DISCONNECT)) {
             $this->SetSummary($this->GetServerSummary());
         }
     }
@@ -89,6 +97,9 @@ class SNMPTrapConfigurator extends IPSModuleStrict
      */
     private function GetConfiguratorValues(): array
     {
+        if (IPS_GetKernelRunlevel() != KR_READY) {
+            return [];
+        }
         $Instances = $this->GetExistingInstances();
         $Values = [];
         foreach ($this->GetSenders() as $Host => $Sender) {
