@@ -64,7 +64,7 @@ Unter `Instanz hinzufügen` ist das Modul **Network Presence** zu finden. Je Ger
 | IP-Adresse oder Hostname | PingHost | string | | Eingebauter Ping. Leer = kein Ping. |
 | Intervall | PingInterval | integer | `60` | Abstand der Pings in Sekunden (mindestens 10). |
 | Abwesend ohne Lebenszeichen nach | AbsentTimeout | integer | `15` | Minuten. `0` = nie, dann nur über ein „geht“-Signal. |
-| Abwesend nach Signal „geht“ | GoDelay | integer | `60` | Sekunden Karenzzeit nach einer ausdrücklichen Abmeldung. Ein Lebenszeichen in dieser Zeit hebt sie auf. |
+| Abwesend nach Signal „geht“ | GoDelay | integer | `60` | Sekunden Karenzzeit ab der ersten ausdrücklichen Abmeldung. Weitere Abmeldungen verlängern sie nicht, ein Lebenszeichen in dieser Zeit hebt sie auf. |
 
 Regeln für die Quellen:
 

@@ -108,6 +108,29 @@ class NetworkPresenceTest extends TestCase
         $this->assertSame(15 * 60 * 1000, $this->TimerInterval('Absent'));
     }
 
+    public function testRepeatedGoKeepsGraceTime(): void
+    {
+        $this->Update($this->State, true);
+        $this->Update($this->State, false);
+        $this->assertSame(60 * 1000, $this->TimerInterval('Absent'));
+        // Wiederholtes "geht" startet die laufende Karenzzeit nicht neu (Timer bleibt unberührt).
+        $Intf = IPS\InstanceManager::getInstanceInterface($this->Presence);
+        (new ReflectionMethod($Intf, 'SetTimerInterval'))->invoke($Intf, 'Absent', 12345);
+        $this->Update($this->State, false);
+        $this->assertSame(12345, $this->TimerInterval('Absent'));
+        // Lebenszeichen hebt die Karenzzeit auf, das nächste "geht" startet sie neu.
+        $this->Update($this->State, true);
+        $this->assertSame(15 * 60 * 1000, $this->TimerInterval('Absent'));
+        $this->Update($this->State, false);
+        $this->assertSame(60 * 1000, $this->TimerInterval('Absent'));
+        // Nach Ablauf abwesend, danach funktioniert der Ablauf erneut.
+        $Intf->RequestAction('Absent', true);
+        $this->assertFalse($this->Value('PRESENT'));
+        $this->Update($this->State, true);
+        $this->Update($this->State, false);
+        $this->assertSame(60 * 1000, $this->TimerInterval('Absent'));
+    }
+
     public function testGoWhileAbsentChangesNothing(): void
     {
         $this->Update($this->Text, 'Client AA:BB disconnected');

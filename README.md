@@ -158,6 +158,12 @@ Anwesenheit eines Geräts bzw. einer Person aus mehreren Quellen: beobachtete Va
 
 ### 2. Changelog
 
+**Version 5.11:**
+
+**Fehlerbehebungen**
+
+- Network Presence: Meldet eine Quelle die Abwesenheit wiederholt (z.B. eine Variable, die bei jeder Abfrage neu geschrieben wird), startete die Karenzzeit jedes Mal von vorn. „Abwesend“ wurde dadurch verspätet oder nie erreicht. Die Karenzzeit läuft jetzt ab der ersten Abmeldung.
+
 **Version 5.1:**
 
 > [!IMPORTANT]

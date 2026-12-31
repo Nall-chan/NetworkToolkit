@@ -25,9 +25,10 @@ use NetworkToolkit\Presence\Variable;
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.1
+ * @version       5.11
  *
  * @property int[] $Watched Beobachtete Variablen
+ * @property bool $Leaving Karenzzeit nach einem "geht"-Signal läuft
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
  */
 class NetworkPresence extends IPSModuleStrict
@@ -55,6 +56,7 @@ class NetworkPresence extends IPSModuleStrict
         $this->RegisterTimer(Timer::Ping, 0, 'IPS_RequestAction($_IPS["TARGET"], "' . Timer::Ping . '", true);');
         $this->RegisterTimer(Timer::Absent, 0, 'IPS_RequestAction($_IPS["TARGET"], "' . Timer::Absent . '", true);');
         $this->Watched = [];
+        $this->Leaving = false;
     }
 
     /**
@@ -111,6 +113,7 @@ class NetworkPresence extends IPSModuleStrict
         $this->SetTimerInterval(Timer::Ping, (($Host !== '') && ($Interval > 0)) ? $Interval * 1000 : 0);
         $this->SetSummary(sprintf($this->Translate('%d sources'), count($Watched) + (($Host !== '') ? 1 : 0)));
 
+        $this->Leaving = false;
         // Laufende Abwesenheitsfrist nach Neustart oder Änderung fortsetzen.
         if ($this->GetValue(Variable::Present)) {
             $this->StartAbsentTimer($this->ReadPropertyInteger(Property::AbsentTimeout) * 60 - (time() - $this->ReadAttributeInteger(Attribute::LastSeen)));
@@ -175,6 +178,7 @@ class NetworkPresence extends IPSModuleStrict
                 return;
             case Timer::Absent:
                 $this->SetTimerInterval(Timer::Absent, 0);
+                $this->Leaving = false;
                 if ($this->GetValue(Variable::Present)) {
                     $this->SendDebug('Absent', 'timeout', 0);
                     $this->SetValue(Variable::Present, false);
@@ -192,6 +196,7 @@ class NetworkPresence extends IPSModuleStrict
     private function Seen(string $Source): void
     {
         $Now = time();
+        $this->Leaving = false;
         $this->WriteAttributeInteger(Attribute::LastSeen, $Now);
         $this->SetValue(Variable::LastSeen, $Now);
         $this->SetValue(Variable::LastSource, $Source);
@@ -210,6 +215,11 @@ class NetworkPresence extends IPSModuleStrict
         if (!$this->GetValue(Variable::Present)) {
             return;
         }
+        // Zyklisch wiederholtes "geht" (z.B. bei jeder Abfrage) darf die laufende Karenzzeit nicht neu starten.
+        if ($this->Leaving) {
+            return;
+        }
+        $this->Leaving = true;
         $this->SendDebug('Leaving', $Source, 0);
         $this->SetValue(Variable::LastSource, $Source);
         $this->SetTimerInterval(Timer::Absent, max(1, $this->ReadPropertyInteger(Property::GoDelay)) * 1000);
