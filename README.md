@@ -58,7 +58,7 @@ Module für Netzwerkdienste, die Symcon nicht oder nur eingeschränkt mitbringt:
 
 ## 3. Software-Installation
 
-Über den Module Store die Library **Network Toolkit** installieren. Version 5.0 erscheint dort zunächst als Beta-Version.
+Über den Module Store die Library **Network Toolkit** installieren.
 
 Alternativ in der Konsole unter `Kern Instanzen` → `Modules` die Adresse `https://github.com/Nall-chan/NetworkToolkit` hinzufügen.
 
