@@ -100,7 +100,7 @@ Bis Version 5.0 hießen neu angelegte Variablen wie ihr Ident (`EVENT`, `IMPULSE
 
 ## 6. Visualisierung
 
-Die Statusvariable wird als Wert ohne Bedienung angezeigt.
+Die Statusvariable wird als Wert ohne Bedienung angezeigt: „Ja“ oder „Nein“ bei Ereignis und Impuls, „An“ oder „Aus“ beim Umschalten.
 
 ## 7. PHP-Befehlsreferenz
 

@@ -57,6 +57,12 @@ class Variables
         Action::Impulse => 'Request impulse',
         Action::Toggle  => 'Request toggle'
     ];
+    /** Anzeige von false und true (englisch, wird übersetzt) je Action */
+    public const Captions = [
+        Action::Event   => ['No', 'Yes'],
+        Action::Impulse => ['No', 'Yes'],
+        Action::Toggle  => ['Off', 'On']
+    ];
 }
 
 /**

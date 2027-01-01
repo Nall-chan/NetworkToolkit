@@ -20,7 +20,7 @@ use NetworkToolkit\WebHookReceiver\Status;
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.1
+ * @version       5.12
  *
  * @property string $RegisteredHook Von dieser Instanz registrierter Hook (flüchtig wie der Hook selbst)
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
@@ -70,7 +70,10 @@ class WebHookReceiver extends ReceiverBase
         }
         $this->SetSummary($Valid ? self::HookPrefix . $Hook : '');
 
-        if ($Hook === '') {
+        // Der Hook bleibt auch im StandBy registriert, damit Anfragen mit 503 beantwortet werden.
+        if ($this->IsReplicationStandby()) {
+            $this->SetStatus(Status::Standby);
+        } elseif ($Hook === '') {
             $this->SetStatus(IS_INACTIVE);
         } elseif (!$Valid) {
             $this->SetStatus(Status::InvalidHook);

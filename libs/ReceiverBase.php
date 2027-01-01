@@ -10,13 +10,15 @@ declare(strict_types=1);
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.1
+ * @version       5.12
  */
 
 namespace NetworkToolkit\WebHookReceiver;
 
 require_once __DIR__ . '/HookProxy.php';
 require_once __DIR__ . '/WebHookReceiver.php';
+
+eval('declare(strict_types=1);namespace NetworkToolkit\WebHookReceiver {?>' . file_get_contents(__DIR__ . '/helper/ReplicationHelper.php') . '}');
 
 use NetworkToolkit\HookProxy\RequestCheck;
 
@@ -25,8 +27,10 @@ use NetworkToolkit\HookProxy\RequestCheck;
  */
 abstract class ReceiverBase extends \IPSModuleStrict
 {
+    use ReplicationStandby;
+
     /** Texte der Fehlerantworten */
-    protected const ErrorTexts = [400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed', 408 => 'Request Timeout', 411 => 'Length Required', 413 => 'Content Too Large', 431 => 'Request Header Fields Too Large', 501 => 'Not Implemented', 505 => 'HTTP Version Not Supported'];
+    protected const ErrorTexts = [400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed', 408 => 'Request Timeout', 411 => 'Length Required', 413 => 'Content Too Large', 431 => 'Request Header Fields Too Large', 501 => 'Not Implemented', 503 => 'Service Unavailable', 505 => 'HTTP Version Not Supported'];
 
     /**
      * RequestAction: gemeinsame Formular-Aktionen.
@@ -39,6 +43,10 @@ abstract class ReceiverBase extends \IPSModuleStrict
     {
         switch ($Ident) {
             case Action::RenewToken:
+                if ($this->IsReplicationStandby()) {
+                    echo $this->Translate('This system is in standby, the token cannot be renewed.') . PHP_EOL;
+                    return;
+                }
                 $this->WriteAttributeString(Attribute::TokenSecret, bin2hex(random_bytes(32)));
                 $Auth = $this->ReadPropertyInteger(Property::Auth);
                 $this->UpdateFormField('Addresses', 'values', json_encode($this->GetAddressRows($Auth)));
@@ -119,7 +127,8 @@ abstract class ReceiverBase extends \IPSModuleStrict
      */
     protected function CheckReceiverSettings(): int
     {
-        if ($this->ReadAttributeString(Attribute::TokenSecret) === '') {
+        // Im StandBy kommt das Geheimnis vom Master.
+        if (($this->ReadAttributeString(Attribute::TokenSecret) === '') && !$this->IsReplicationStandby()) {
             $this->WriteAttributeString(Attribute::TokenSecret, bin2hex(random_bytes(32)));
         }
         if (IPFilter::Parse($this->ReadPropertyString(Property::AllowedNetworks)) === null) {
@@ -161,6 +170,10 @@ abstract class ReceiverBase extends \IPSModuleStrict
         $Method = strtoupper((string) ($Server['REQUEST_METHOD'] ?? 'GET'));
         $Client = Request::ClientIP($Server);
         $this->SendDebug('Request', $Method . ' ' . (string) ($Server['REQUEST_URI'] ?? '') . ' from ' . $Client, 0);
+        // Im StandBy nichts an die Kinder geben, sie würden Variablen schreiben oder Skripte starten.
+        if ($this->IsReplicationStandby()) {
+            return $this->Error(503);
+        }
         if ($this->GetStatus() !== IS_ACTIVE) {
             return $this->Error(404);
         }

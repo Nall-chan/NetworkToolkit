@@ -7,6 +7,8 @@ require_once dirname(__DIR__) . '/libs/WakeOnLan.php';
 
 eval('declare(strict_types=1);namespace WakeOnLan {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/BufferHelper.php') . '}');
 eval('declare(strict_types=1);namespace WakeOnLan {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
+eval('declare(strict_types=1);namespace WakeOnLan {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/ReplicationHelper.php') . '}');
+eval('declare(strict_types=1);namespace WakeOnLan {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/VariableHelper.php') . '}');
 
 use NetworkToolkit\DHCP\Mac;
 use NetworkToolkit\DHCP\Packet;
@@ -28,7 +30,7 @@ use NetworkToolkit\WakeOnLan\Variable;
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.1
+ * @version       5.12
  *
  * @property int $FastPingUntil Ende der schnellen Pings nach dem Aufwecken (Unix-Zeit)
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
@@ -37,6 +39,8 @@ class WakeOnLAN extends IPSModuleStrict
 {
     use \WakeOnLan\BufferHelper;
     use \WakeOnLan\DebugHelper;
+    use \WakeOnLan\ReplicationStandby;
+    use \WakeOnLan\VariableHelper;
 
     /** Interne Aktion des Timers */
     private const ActionPing = 'Ping';
@@ -92,6 +96,12 @@ class WakeOnLAN extends IPSModuleStrict
         parent::ApplyChanges();
         $this->FastPingUntil = 0;
 
+        // Im StandBy kommen die Variablen vom Master.
+        if ($this->IsReplicationStandby()) {
+            $this->SetStatus(Status::Standby);
+            return;
+        }
+
         $this->MaintainVariable(Variable::Wake, $this->Translate('Wake up'), VARIABLETYPE_INTEGER, [
             'PRESENTATION' => VARIABLE_PRESENTATION_ENUMERATION,
             'ICON'         => 'power-off',
@@ -103,8 +113,8 @@ class WakeOnLAN extends IPSModuleStrict
         $this->MaintainVariable(Variable::Reachable, $this->Translate('Reachable'), VARIABLETYPE_BOOLEAN, [
             'PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION,
             'OPTIONS'      => json_encode([
-                ['Value' => false, 'Caption' => $this->Translate('Offline'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 16077123, 'ContentColorActive' => false, 'ContentColorValue' => -1],
-                ['Value' => true, 'Caption' => $this->Translate('Online'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 1692672, 'ContentColorActive' => false, 'ContentColorValue' => -1]
+                ['Value' => false, 'Caption' => $this->Translate('Offline'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 16077123],
+                ['Value' => true, 'Caption' => $this->Translate('Online'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 1692672]
             ])
         ], 2, $this->ReadPropertyInteger(Property::PingInterval) > 0);
         $this->MaintainVariable(Variable::LastRequest, $this->Translate('Last address request'), VARIABLETYPE_INTEGER, [
@@ -156,7 +166,7 @@ class WakeOnLAN extends IPSModuleStrict
             $this->WriteAttributeString(Attribute::LastIP, $Packet->IP);
         }
         // Wer eine Adresse anfragt, ist im Netz.
-        if (@$this->GetIDForIdent(Variable::Reachable) > 0) {
+        if ($this->FindIDForIdent(Variable::Reachable) > 0) {
             $this->SetValue(Variable::Reachable, true);
         }
         return '';

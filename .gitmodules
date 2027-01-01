@@ -10,6 +10,7 @@
 [submodule "libs/helper"]
 	path = libs/helper
 	url = https://github.com/Nall-chan/SymconModulHelper
+	branch = strict
 [submodule ".claude-rules"]
 	path = .claude-rules
 	url = https://github.com/Nall-chan/symcon-module-rules.git

@@ -185,6 +185,8 @@ class Method
  */
 class Status
 {
+    /** Slave einer Replikation im StandBy (wie IO-Instanzen von Symcon) */
+    public const Standby = 106;
     /** Ungültiger Hook-Name */
     public const InvalidHook = 201;
     /** Ungültiger Eintrag im IP-Filter */

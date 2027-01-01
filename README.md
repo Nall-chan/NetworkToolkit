@@ -158,6 +158,12 @@ Anwesenheit eines Geräts bzw. einer Person aus mehreren Quellen: beobachtete Va
 
 ### 2. Changelog
 
+**Version 5.12:**
+
+- DHCP Sniffer: Die Statusvariable zeigt „Ja“/„Nein“ bzw. „An“/„Aus“ an.
+- WebHook Reverse Proxy: Audio- und Videodateien über 1 MB lassen sich abspielen. Andere Inhalte über 1 MB beantwortet das Modul mit einer Fehlerseite und einer Warnung im Meldungsprotokoll, bisher kam statt der Datei nur ein kurzer Fehlertext an. Die Grenze lässt sich erhöhen, siehe [Große Dateien](HookReverseProxy/README.md#große-dateien).
+- Interne Verbesserungen.
+
 **Version 5.11:**
 
 **Fehlerbehebungen**

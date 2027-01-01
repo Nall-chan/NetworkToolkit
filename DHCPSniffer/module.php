@@ -27,7 +27,7 @@ use NetworkToolkit\DHCPSniffer\Variables;
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.1
+ * @version       5.12
  *
  * @property int $LastXid Transaktions-ID der zuletzt gezählten Anfrage
  * @property int $LastTime Zeitpunkt der zuletzt gezählten Anfrage (Unix-Zeit)
@@ -91,7 +91,13 @@ class DHCPSniffer extends IPSModuleStrict
         $Action = $this->ReadPropertyInteger(Property::Action);
         foreach (Variables::Idents as $Value => $Ident) {
             // Nur die Variable der gewählten Art bleibt, die anderen werden gelöscht (Hinweis im Formular).
-            $this->MaintainVariable($Ident, $this->Translate(Variables::Names[$Value]), VARIABLETYPE_BOOLEAN, '', 0, $Value === $Action);
+            $this->MaintainVariable($Ident, $this->Translate(Variables::Names[$Value]), VARIABLETYPE_BOOLEAN, [
+                'PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION,
+                'OPTIONS'      => json_encode([
+                    ['Value' => false, 'Caption' => $this->Translate(Variables::Captions[$Value][0]), 'IconActive' => false, 'IconValue' => '', 'ColorActive' => false, 'ColorValue' => -1],
+                    ['Value' => true, 'Caption' => $this->Translate(Variables::Captions[$Value][1]), 'IconActive' => false, 'IconValue' => '', 'ColorActive' => false, 'ColorValue' => -1]
+                ])
+            ], 0, $Value === $Action);
         }
 
         $Mac = Mac::Normalize($this->ReadPropertyString(Property::Address));

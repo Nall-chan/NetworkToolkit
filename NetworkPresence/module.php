@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/libs/Presence.php';
 
 eval('declare(strict_types=1);namespace NetworkPresence {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/BufferHelper.php') . '}');
 eval('declare(strict_types=1);namespace NetworkPresence {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
+eval('declare(strict_types=1);namespace NetworkPresence {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/ReplicationHelper.php') . '}');
 
 use NetworkToolkit\Presence\Attribute;
 use NetworkToolkit\Presence\Evaluate;
@@ -25,7 +26,7 @@ use NetworkToolkit\Presence\Variable;
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.11
+ * @version       5.12
  *
  * @property int[] $Watched Beobachtete Variablen
  * @property bool $Leaving Karenzzeit nach einem "geht"-Signal läuft
@@ -35,6 +36,7 @@ class NetworkPresence extends IPSModuleStrict
 {
     use \NetworkPresence\BufferHelper;
     use \NetworkPresence\DebugHelper;
+    use \NetworkPresence\ReplicationStandby;
 
     /** Wartezeit auf die Antwort eines Pings in Millisekunden */
     private const PingTimeout = 1000;
@@ -69,12 +71,18 @@ class NetworkPresence extends IPSModuleStrict
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
         parent::ApplyChanges();
 
+        // Im StandBy kommen Variablen und Zeitpunkte vom Master.
+        if ($this->IsReplicationStandby()) {
+            $this->SetStatus(Status::Standby);
+            return;
+        }
+
         $this->MaintainVariable(Variable::Present, $this->Translate('Present'), VARIABLETYPE_BOOLEAN, [
             'PRESENTATION' => VARIABLE_PRESENTATION_VALUE_PRESENTATION,
             'ICON'         => 'house-user',
             'OPTIONS'      => json_encode([
-                ['Value' => false, 'Caption' => $this->Translate('Absent'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 0x9E9E9E, 'ContentColorActive' => false, 'ContentColorValue' => -1],
-                ['Value' => true, 'Caption' => $this->Translate('Present'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 0x4CAF50, 'ContentColorActive' => false, 'ContentColorValue' => -1]
+                ['Value' => false, 'Caption' => $this->Translate('Absent'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 0x9E9E9E],
+                ['Value' => true, 'Caption' => $this->Translate('Present'), 'IconValue' => '', 'IconActive' => false, 'ColorActive' => true, 'ColorValue' => 0x4CAF50]
             ])
         ], 1, true);
         $this->MaintainVariable(Variable::LastSeen, $this->Translate('Last seen'), VARIABLETYPE_INTEGER, [
@@ -138,7 +146,7 @@ class NetworkPresence extends IPSModuleStrict
             $this->ApplyChanges();
             return;
         }
-        if ($Message !== VM_UPDATE) {
+        if (($Message !== VM_UPDATE) || $this->IsReplicationStandby()) {
             return;
         }
         foreach ($this->GetSources() as $Source) {

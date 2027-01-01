@@ -146,4 +146,99 @@ class HookProxyTest extends TestCase
         // Neue Konfiguration wird nicht erneut migriert.
         $this->assertSame('', $Intf->Migrate(json_encode($New)));
     }
+
+    // --- Größenbegrenzung ---
+
+    public function testLimitRange(): void
+    {
+        $this->assertSame([0, 524287], RequestCheck::LimitRange([0, 2999999], 1048576));
+        $this->assertSame([524288, 1048575], RequestCheck::LimitRange([524288, 2999999], 1048576));
+        $this->assertSame([2999000, 2999999], RequestCheck::LimitRange([2999000, 2999999], 1048576));
+        $this->assertSame([5, 104], RequestCheck::LimitRange([5, 2000], 100));
+    }
+
+    public function testFileUpToLimitIsDelivered(): void
+    {
+        $Content = random_bytes(RequestCheck::DefaultOutputLimit);
+        $this->assertSame($Content, $this->Deliver($Content));
+    }
+
+    public function testLargeFileIsRejected(): void
+    {
+        $Content = str_repeat('x', RequestCheck::DefaultOutputLimit + 1);
+        $this->assertStringStartsWith("500 Internal Server Error\n", $this->Deliver($Content));
+        $this->assertSame('', $this->Deliver($Content, null, 'HEAD'));
+    }
+
+    /**
+     * Ein Player ruft die Datei in Teilen ab, bis er alles hat.
+     */
+    public function testLargeFileInRanges(): void
+    {
+        $Content = random_bytes(1300000);
+        $Result = '';
+        $Calls = 0;
+        while ((strlen($Result) < strlen($Content)) && ($Calls < 10)) {
+            $Part = $this->Deliver($Content, 'bytes=' . strlen($Result) . '-');
+            $this->assertLessThanOrEqual(RequestCheck::MaxRangeLength, strlen($Part));
+            $Result .= $Part;
+            $Calls++;
+        }
+        $this->assertSame(3, $Calls);
+        $this->assertTrue($Content === $Result);
+    }
+
+    /**
+     * Entfernte Inhalte: data:-URL statt eines Servers.
+     */
+    public function testRemoteLimit(): void
+    {
+        $Limit = RequestCheck::DefaultOutputLimit;
+        $this->assertSame($Limit, strlen($this->DeliverRemote(str_repeat('x', $Limit))));
+        $this->assertStringStartsWith("500 Internal Server Error\n", $this->DeliverRemote(str_repeat('x', $Limit + 1)));
+        $this->assertSame('', $this->DeliverRemote('abc', 'HEAD'));
+    }
+
+    /**
+     * Ruft DeliverFile für eine Datei mit dem Inhalt auf und liefert die Ausgabe.
+     */
+    private function Deliver(string $Content, ?string $Range = null, string $Method = 'GET'): string
+    {
+        // Ordner user im Datenverzeichnis der Stubs, darin ein eigener Unterordner.
+        $Sub = basename($this->Base);
+        $Folder = rtrim(IPS_GetKernelDir(), '/\\') . '/user/' . $Sub;
+        mkdir($Folder, 0777, true);
+        file_put_contents($Folder . '/datei.mp4', $Content);
+        unset($_SERVER['HTTP_RANGE']);
+        if ($Range !== null) {
+            $_SERVER['HTTP_RANGE'] = $Range;
+        }
+        $Hook = ['Hook' => 'test', 'Root' => 0, 'Source' => $Sub, 'ForceDownload' => false];
+        try {
+            return $this->CallModule('DeliverFile', [$Hook, '/datei.mp4', $Method]);
+        } finally {
+            unset($_SERVER['HTTP_RANGE']);
+            unlink($Folder . '/datei.mp4');
+            rmdir($Folder);
+            // Nur, wenn er leer ist.
+            @rmdir(dirname($Folder));
+        }
+    }
+
+    private function DeliverRemote(string $Content, string $Method = 'GET'): string
+    {
+        $Hook = ['Hook' => 'test', 'Source' => 'data:text/plain,' . $Content, 'ForceDownload' => false, 'AllowQuery' => false, 'NoSSLCheck' => false];
+        return $this->CallModule('DeliverRemote', [$Hook, $Method]);
+    }
+
+    /**
+     * Ruft eine private Methode des Moduls auf und liefert ihre Ausgabe (Header lassen sich im Test nicht senden).
+     */
+    private function CallModule(string $Method, array $Arguments): string
+    {
+        $Intf = IPS\InstanceManager::getInstanceInterface(IPS_CreateInstance(self::ModuleID));
+        ob_start();
+        @(new ReflectionMethod($Intf, $Method))->invokeArgs($Intf, $Arguments);
+        return (string) ob_get_clean();
+    }
 }

@@ -101,6 +101,8 @@ class Timer
  */
 class Status
 {
+    /** Slave einer Replikation im StandBy (wie IO-Instanzen von Symcon) */
+    public const Standby = 106;
     /** Ungültiges Muster in der Quellenliste */
     public const InvalidPattern = 201;
 }

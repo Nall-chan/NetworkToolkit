@@ -70,6 +70,8 @@ class PathResolver
      */
     public static function Resolve(string $BaseFolder, string $RequestPath): Resolved
     {
+        // @symcon Nur lesende Prüfung innerhalb der Ordner user und HookProxy im Datenverzeichnis, aus denen der Nutzer
+        // Dateien über einen WebHook bereitstellt (siehe HookReverseProxy/module.php, DeliverFile).
         $Base = realpath($BaseFolder);
         if (($Base === false) || !is_dir($Base)) {
             return new Resolved(404);
@@ -172,6 +174,11 @@ class MimeType
  */
 class RequestCheck
 {
+    /** Größte Länge einer Antwort auf einen Teilabruf; Player fordern den Rest mit weiteren Teilabrufen an */
+    public const MaxRangeLength = 524288;
+    /** Standardwert des Spezialschalters ScriptOutputBufferLimit in Byte */
+    public const DefaultOutputLimit = 1048576;
+
     /**
      * Pfade der Visualisierungen neben der Wurzel /. Live geprüft (Chrome, Symcon 9.1): Die Kachel-Visualisierung
      * sendet den Referer http://host:3777/tile/, das WebFront (http://host:3777/#ID) nur http://host:3777/
@@ -270,5 +277,18 @@ class RequestCheck
             return false;
         }
         return [$Start, $End];
+    }
+
+    /**
+     * Kürzt einen Bereich auf die größte Länge einer Antwort. Der Server darf weniger liefern als angefordert,
+     * der Client erkennt es an Content-Range (RFC 9110, 14.2 und 15.3.7).
+     *
+     * @param array{0:int,1:int} $Range [Start, Ende] inklusive
+     * @param int $OutputLimit Größte Ausgabe von Symcon in Byte
+     * @return array{0:int,1:int}
+     */
+    public static function LimitRange(array $Range, int $OutputLimit): array
+    {
+        return [$Range[0], min($Range[1], $Range[0] + min(self::MaxRangeLength, $OutputLimit) - 1)];
     }
 }

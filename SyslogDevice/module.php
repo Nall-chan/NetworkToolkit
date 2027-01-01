@@ -73,8 +73,6 @@ class SyslogDevice extends IPSModuleStrict
                 'ConstantValue'      => $this->Translate($Name),
                 'ColorActive'        => true,
                 'ColorValue'         => Severity::Colors[$Value],
-                'ContentColorActive' => false,
-                'ContentColorValue'  => -1,
                 'ConversionFactor'   => 1,
                 'DigitsActive'       => false,
                 'DigitsValue'        => 0,

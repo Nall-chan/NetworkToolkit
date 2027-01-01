@@ -7,6 +7,7 @@ require_once dirname(__DIR__) . '/libs/HookProxy.php';
 
 eval('declare(strict_types=1);namespace WebHookReverseProxy {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/BufferHelper.php') . '}');
 eval('declare(strict_types=1);namespace WebHookReverseProxy {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/DebugHelper.php') . '}');
+eval('declare(strict_types=1);namespace WebHookReverseProxy {?>' . file_get_contents(dirname(__DIR__) . '/libs/helper/ReplicationHelper.php') . '}');
 
 use NetworkToolkit\HookProxy\Action;
 use NetworkToolkit\HookProxy\Attribute;
@@ -28,7 +29,7 @@ use NetworkToolkit\HookProxy\Status;
  * @copyright     2026 Michael Tröger
  * @license       Custom Non-Commercial Share-Alike License (see LICENSE)
  *
- * @version       5.1
+ * @version       5.12
  *
  * @property string[] $RegisteredHooks Von dieser Instanz registrierte Hooks (flüchtig wie die Hooks selbst)
  * @method bool SendDebug(string $Message, mixed $Data, int $Format)
@@ -37,6 +38,7 @@ class WebHookReverseProxy extends IPSModuleStrict
 {
     use \WebHookReverseProxy\BufferHelper;
     use \WebHookReverseProxy\DebugHelper;
+    use \WebHookReverseProxy\ReplicationStandby;
 
     /** Präfix der Hook-Adressen */
     private const HookPrefix = '/hook/';
@@ -118,7 +120,8 @@ class WebHookReverseProxy extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
-        if ($this->ReadAttributeString(Attribute::TokenSecret) === '') {
+        // Im StandBy kommt das Geheimnis vom Master.
+        if (($this->ReadAttributeString(Attribute::TokenSecret) === '') && !$this->IsReplicationStandby()) {
             $this->WriteAttributeString(Attribute::TokenSecret, bin2hex(random_bytes(32)));
         }
         $Hooks = $this->GetHooks();
@@ -174,6 +177,10 @@ class WebHookReverseProxy extends IPSModuleStrict
     {
         switch ($Ident) {
             case Action::RenewTokens:
+                if ($this->IsReplicationStandby()) {
+                    echo $this->Translate('This system is in standby, the token cannot be renewed.') . PHP_EOL;
+                    return;
+                }
                 $this->WriteAttributeString(Attribute::TokenSecret, bin2hex(random_bytes(32)));
                 $this->UpdateFormField('Addresses', 'values', json_encode($this->GetAddressRows()));
                 return;
@@ -320,9 +327,11 @@ class WebHookReverseProxy extends IPSModuleStrict
         $FromVisu = $Hook[Column::AllowVisu] && RequestCheck::IsVisuRequest($_SERVER);
         switch ($Hook[Column::Auth]) {
             case AuthMode::Token:
-                $Token = RequestCheck::Token($this->ReadAttributeString(Attribute::TokenSecret), $Hook[Column::Hook]);
+                $Secret = $this->ReadAttributeString(Attribute::TokenSecret);
+                $Token = RequestCheck::Token($Secret, $Hook[Column::Hook]);
                 $Segments = explode('/', ltrim($Rest, '/'), 2);
-                if (hash_equals($Token, $Segments[0])) {
+                // Ohne Geheimnis (StandBy vor dem ersten Abgleich) wäre das Token erratbar.
+                if (($Secret !== '') && hash_equals($Token, $Segments[0])) {
                     $Rest = '/' . ($Segments[1] ?? '');
                     if (!isset($Segments[1])) {
                         // /hook/name/<token> ohne Schrägstrich: relative Links brauchen den Ordner.
@@ -392,6 +401,15 @@ class WebHookReverseProxy extends IPSModuleStrict
             http_response_code(304);
             return;
         }
+        $Limit = $this->GetOutputLimit();
+        $Range = isset($_SERVER['HTTP_RANGE']) ? RequestCheck::ParseRange((string) $_SERVER['HTTP_RANGE'], $Size) : null;
+        // HEAD bleibt erlaubt: Clients erkennen daran, dass Teilabrufe möglich sind.
+        if (($Range === null) && ($Size > $Limit) && ($Method !== 'HEAD')) {
+            header_remove('ETag');
+            header_remove('Last-Modified');
+            $this->SendTooLarge($Hook, basename($Resolved->File), $Limit);
+            return;
+        }
         if ($Hook[Column::ForceDownload]) {
             header('Content-Type: application/octet-stream');
             header('Content-Disposition: attachment; filename="' . addcslashes(basename($Resolved->File), '"\\') . '"');
@@ -400,14 +418,13 @@ class WebHookReverseProxy extends IPSModuleStrict
         }
         $Start = 0;
         $End = $Size - 1;
-        $Range = isset($_SERVER['HTTP_RANGE']) ? RequestCheck::ParseRange((string) $_SERVER['HTTP_RANGE'], $Size) : null;
         if ($Range === false) {
             header('Content-Range: bytes */' . $Size);
             $this->SendError(416);
             return;
         }
         if (is_array($Range)) {
-            [$Start, $End] = $Range;
+            [$Start, $End] = RequestCheck::LimitRange($Range, $Limit);
             http_response_code(206);
             header('Content-Range: bytes ' . $Start . '-' . $End . '/' . $Size);
         } else {
@@ -418,6 +435,10 @@ class WebHookReverseProxy extends IPSModuleStrict
         if (($Method === 'HEAD') || ($Length === 0)) {
             return;
         }
+        // @symcon Lesender Zugriff auf lokale Dateien: Das Modul ersetzt den früheren user-Ordner des WebServers und
+        // liefert die Dateien aus, die der Nutzer dafür in <Datenverzeichnis>/user bzw. <Datenverzeichnis>/HookProxy
+        // ablegt. Andere Ordner sind nicht wählbar, PathResolver::Resolve verhindert das Verlassen des Ordners
+        // (.., Symlinks) und liefert keine versteckten Dateien. Es werden keine Dateien geschrieben oder gelöscht.
         $Handle = fopen($Resolved->File, 'rb');
         if ($Handle === false) {
             return;
@@ -460,6 +481,7 @@ class WebHookReverseProxy extends IPSModuleStrict
         if ($Hook[Column::NoSSLCheck]) {
             $Options['ssl'] = ['verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true];
         }
+        // @symcon Kein Zugriff auf lokale Dateien: CheckHook lässt nur URLs mit http, https oder ftp zu.
         $Handle = @fopen($Url, 'rb', false, stream_context_create($Options));
         if ($Handle === false) {
             $this->SendDebug('Remote', 'Source not reachable', 0);
@@ -469,6 +491,14 @@ class WebHookReverseProxy extends IPSModuleStrict
         // Antwort-Header: $http_response_header ist ab PHP 8.5 veraltet, darum die Metadaten des Streams.
         $Headers = stream_get_meta_data($Handle)['wrapper_data'] ?? [];
         $Headers = is_array($Headers) ? $Headers : [];
+        // Vor dem Senden lesen: Ob die Antwort zu groß ist, steht erst danach fest (Content-Length fehlt oft).
+        $Limit = $this->GetOutputLimit();
+        $Body = ($Method === 'HEAD') ? '' : (string) stream_get_contents($Handle, $Limit + 1);
+        fclose($Handle);
+        if (strlen($Body) > $Limit) {
+            $this->SendTooLarge($Hook, basename((string) parse_url($Url, PHP_URL_PATH)), $Limit);
+            return;
+        }
         $this->SendCommonHeaders();
         header('Cache-Control: no-cache');
         $Status = 200;
@@ -488,10 +518,33 @@ class WebHookReverseProxy extends IPSModuleStrict
                 }
             }
         }
-        if ($Method !== 'HEAD') {
-            fpassthru($Handle);
+        echo $Body;
+    }
+
+    /**
+     * Größte Ausgabe eines WebHooks in Byte. Längere Ausgaben ersetzt Symcon durch eine Fehlermeldung und antwortet
+     * trotzdem mit HTTP 200 (live geprüft), deshalb darf das Modul sie nicht erst senden.
+     */
+    private function GetOutputLimit(): int
+    {
+        try {
+            $Limit = (int) @IPS_GetOption('ScriptOutputBufferLimit');
+        } catch (\Throwable) {
+            // Die Funktion ist nur für den internen Gebrauch und kann fehlen.
+            $Limit = 0;
         }
-        fclose($Handle);
+        return ($Limit > 0) ? $Limit : RequestCheck::DefaultOutputLimit;
+    }
+
+    /**
+     * Meldet im Log und dem Aufrufer, dass die Antwort zu groß ist.
+     *
+     * @param string $Name Dateiname ohne Pfad
+     */
+    private function SendTooLarge(array $Hook, string $Name, int $Limit): void
+    {
+        $this->LogMessage(sprintf($this->Translate('Hook %s: %s was not delivered, it is larger than %d bytes (special switch ScriptOutputBufferLimit)'), $Hook[Column::Hook], $Name, $Limit), KL_WARNING);
+        $this->SendError(500, sprintf($this->Translate('The file is larger than %d bytes and cannot be delivered in one piece.'), $Limit));
     }
 
     /**
@@ -523,6 +576,8 @@ class WebHookReverseProxy extends IPSModuleStrict
      */
     private function CreateHookProxyFolder(): void
     {
+        // @symcon Legt einmalig den leeren Ordner <Datenverzeichnis>/HookProxy an, in dem der Nutzer seine Dateien
+        // ablegt, und nur, wenn er diesen Ordner in einem Hook gewählt hat. Das Modul schreibt selbst nichts hinein.
         $Folder = rtrim(IPS_GetKernelDir(), '/\\') . DIRECTORY_SEPARATOR . Root::Folders[Root::HookProxy];
         if (!is_dir($Folder) && !@mkdir($Folder, 0775) && !is_dir($Folder)) {
             echo sprintf($this->Translate('Folder %s could not be created'), $Folder) . PHP_EOL;
@@ -653,15 +708,17 @@ class WebHookReverseProxy extends IPSModuleStrict
 
     /**
      * Sendet eine Fehlerseite.
+     *
+     * @param string $Reason Grund, wenn der Aufrufer ihn erfahren soll (übersetzt)
      */
-    private function SendError(int $Code): void
+    private function SendError(int $Code, string $Reason = ''): void
     {
-        $Texts = [400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed', 416 => 'Range Not Satisfiable', 502 => 'Bad Gateway'];
+        $Texts = [400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed', 416 => 'Range Not Satisfiable', 500 => 'Internal Server Error', 502 => 'Bad Gateway'];
         $this->SendCommonHeaders();
         http_response_code($Code);
         header('Content-Type: text/plain; charset=utf-8');
         header('Cache-Control: no-store');
-        echo $Code . ' ' . ($Texts[$Code] ?? 'Error');
+        echo $Code . ' ' . ($Texts[$Code] ?? 'Error') . (($Reason === '') ? '' : "\n" . $Reason);
     }
 
     /**

@@ -105,6 +105,15 @@ Das Modul greift nur in diesem Umfang auf das Dateisystem zu:
 
 Der Ordner `user` ist der bisherige Ordner des WebServers für eigene Dateien. Der Ordner `HookProxy` ist für Nutzer gedacht, die ihre Dateien bewusst getrennt vom `user`-Ordner ablegen wollen.
 
+### Große Dateien
+
+Symcon begrenzt die Ausgabe eines WebHooks auf 1 MB (1.048.576 Byte). Das gilt für Dateien und für Inhalte anderer Server:
+
+- **Audio und Video:** Player rufen die Datei in Teilen ab. Das Modul liefert je Abruf höchstens 512 KB, die Dateigröße ist dadurch nicht begrenzt.
+- **Alles andere** (z.B. Fotos, PDF-Dateien, Downloads) wird am Stück abgerufen. Ist der Inhalt größer als die Grenze, antwortet das Modul mit einer Fehlerseite (HTTP 500) und schreibt eine Warnung ins Meldungsprotokoll.
+
+Für größere Dateien den [Spezialschalter](https://www.symcon.de/de/service/dokumentation/entwicklerbereich/spezialschalter/) `ScriptOutputBufferLimit` erhöhen (Angabe in Byte) und Symcon neu starten. Das Modul übernimmt den neuen Wert. Der Schalter gilt für die Ausgaben aller Skripte, größere Ausgaben belegen entsprechend mehr Arbeitsspeicher.
+
 ### Authentifizierung
 
 | Eigenschaft | Name | Typ | Standardwert | Beschreibung |

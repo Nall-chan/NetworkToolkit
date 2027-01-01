@@ -41,6 +41,7 @@
             "invalid signature": "ungültige Signatur",
             "wrong credentials": "falsche Zugangsdaten",
             "wrong token": "falsches Token",
+            "This system is in standby, the token cannot be renewed.": "Dieses System ist im StandBy, das Token kann nicht erneuert werden.",
             "Invalid Ident: %s": "Ungültiger Ident: %s",
             "Donations in support of the author are accepted here:": "Schenkungen als Unterstützung für den Autor werden hier akzeptiert:",
             "Port and SSL/TLS (HTTPS) are set in the parent Server Socket. Requests with any path reach the child instances; use HTTP Request Splitter to separate paths.": "Port und SSL/TLS (HTTPS) werden im übergeordneten Server Socket eingestellt. Anfragen mit beliebigem Pfad erreichen die untergeordneten Instanzen; zum Trennen nach Pfad dient der HTTP Request Splitter."
